@@ -1,0 +1,837 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 64,
+    "height": 64,
+    "groundLine": 58
+  },
+  "palettes": [
+    {
+      "id": "palette.mint",
+      "outline": "#1E4D3B",
+      "shadow": "#3E8E6A",
+      "base": "#6CC9A1",
+      "highlight": "#B8F2D6",
+      "accent": "#F7A072"
+    },
+    {
+      "id": "palette.peach",
+      "outline": "#5C2E1F",
+      "shadow": "#C9714F",
+      "base": "#F4A988",
+      "highlight": "#FFD9C4",
+      "accent": "#7FB7BE"
+    },
+    {
+      "id": "palette.sky",
+      "outline": "#1F3A5F",
+      "shadow": "#3D7CC9",
+      "base": "#7CB8F2",
+      "highlight": "#CDE8FF",
+      "accent": "#F2C14E"
+    },
+    {
+      "id": "palette.lavender",
+      "outline": "#3B2A5C",
+      "shadow": "#7A5FB5",
+      "base": "#AE95E8",
+      "highlight": "#E3D8FF",
+      "accent": "#F28CA0"
+    },
+    {
+      "id": "palette.lemon",
+      "outline": "#5C4A12",
+      "shadow": "#C9A227",
+      "base": "#F2D65C",
+      "highlight": "#FFF4B8",
+      "accent": "#6CC9A1"
+    },
+    {
+      "id": "palette.coral",
+      "outline": "#5C1F24",
+      "shadow": "#C94F5A",
+      "base": "#F28C8C",
+      "highlight": "#FFD0CC",
+      "accent": "#4EA8DE"
+    },
+    {
+      "id": "palette.slate",
+      "outline": "#1F2429",
+      "shadow": "#4A5560",
+      "base": "#7D8A96",
+      "highlight": "#C5CED6",
+      "accent": "#F2C14E"
+    },
+    {
+      "id": "palette.berry",
+      "outline": "#4A1238",
+      "shadow": "#9C2F75",
+      "base": "#D95FA8",
+      "highlight": "#F6BEDD",
+      "accent": "#8FD694"
+    },
+    {
+      "id": "palette.vanilla",
+      "name": "Vanilla",
+      "outline": "#302F3D",
+      "shadow": "#C8B698",
+      "base": "#F3E6CF",
+      "highlight": "#FFF6E7",
+      "accent": "#C88775"
+    },
+    {
+      "id": "palette.rosewater",
+      "name": "Rosewater",
+      "outline": "#302F3D",
+      "shadow": "#B47C98",
+      "base": "#E8BBCB",
+      "highlight": "#FFF6E7",
+      "accent": "#98BEAF"
+    },
+    {
+      "id": "palette.matcha",
+      "name": "Matcha",
+      "outline": "#302F3D",
+      "shadow": "#6B8059",
+      "base": "#A6BC87",
+      "highlight": "#FFF6E7",
+      "accent": "#E2CDA8"
+    },
+    {
+      "id": "palette.espresso",
+      "name": "Espresso",
+      "outline": "#302F3D",
+      "shadow": "#574137",
+      "base": "#94705C",
+      "highlight": "#FFF6E7",
+      "accent": "#EAC599"
+    },
+    {
+      "id": "palette.midnight",
+      "name": "Midnight",
+      "outline": "#302F3D",
+      "shadow": "#303951",
+      "base": "#556180",
+      "highlight": "#FFF6E7",
+      "accent": "#F2CF72"
+    },
+    {
+      "id": "palette.cloud",
+      "name": "Cloud",
+      "outline": "#302F3D",
+      "shadow": "#94A6B8",
+      "base": "#D6E2EA",
+      "highlight": "#FFF6E7",
+      "accent": "#9D9CC9"
+    },
+    {
+      "id": "palette.terracotta",
+      "name": "Terracotta",
+      "outline": "#302F3D",
+      "shadow": "#945841",
+      "base": "#CE8A6F",
+      "highlight": "#FFF6E7",
+      "accent": "#A5C5AB"
+    },
+    {
+      "id": "palette.pistachio",
+      "name": "Pistachio",
+      "outline": "#302F3D",
+      "shadow": "#8D9D72",
+      "base": "#CBD7AC",
+      "highlight": "#FFF6E7",
+      "accent": "#D79FAE"
+    },
+    {
+      "id": "palette.butter",
+      "name": "Butter",
+      "outline": "#302F3D",
+      "shadow": "#BDA960",
+      "base": "#EFE0A0",
+      "highlight": "#FFF6E7",
+      "accent": "#93BDB6"
+    },
+    {
+      "id": "palette.ink",
+      "name": "Ink",
+      "outline": "#302F3D",
+      "shadow": "#302F3D",
+      "base": "#55545F",
+      "highlight": "#FFF6E7",
+      "accent": "#C3AFDE"
+    },
+    {
+      "id": "palette.cherry",
+      "name": "Cherry",
+      "outline": "#302F3D",
+      "shadow": "#87394E",
+      "base": "#C75E71",
+      "highlight": "#FFF6E7",
+      "accent": "#F5D3BA"
+    },
+    {
+      "id": "palette.ocean",
+      "name": "Ocean",
+      "outline": "#302F3D",
+      "shadow": "#3A6F83",
+      "base": "#67A9B0",
+      "highlight": "#FFF6E7",
+      "accent": "#E9BD83"
+    }
+  ],
+  "bodies": [
+    {
+      "id": "body.blob",
+      "name": "Blob",
+      "group": "Blobs",
+      "anchors": {
+        "face": [
+          32,
+          44
+        ],
+        "top": [
+          32,
+          33
+        ]
+      }
+    },
+    {
+      "id": "body.round",
+      "name": "Round",
+      "group": "Blobs",
+      "anchors": {
+        "face": [
+          32,
+          40
+        ],
+        "top": [
+          32,
+          24
+        ]
+      }
+    },
+    {
+      "id": "body.ghost",
+      "name": "Ghost",
+      "group": "Blobs",
+      "anchors": {
+        "face": [
+          32,
+          36
+        ],
+        "top": [
+          32,
+          21
+        ]
+      }
+    },
+    {
+      "id": "body.cat",
+      "name": "Cat",
+      "group": "Animals",
+      "anchors": {
+        "face": [
+          32,
+          43
+        ],
+        "top": [
+          32,
+          28
+        ]
+      }
+    },
+    {
+      "id": "body.fox",
+      "name": "Fox",
+      "group": "Animals",
+      "anchors": {
+        "face": [
+          32,
+          43
+        ],
+        "top": [
+          32,
+          29
+        ]
+      }
+    },
+    {
+      "id": "body.penguin",
+      "name": "Penguin",
+      "group": "Animals",
+      "idle": "waddle",
+      "eyeSpacing": 5,
+      "anchors": {
+        "face": [
+          32,
+          32
+        ],
+        "top": [
+          32,
+          23
+        ]
+      }
+    },
+    {
+      "id": "body.frog",
+      "name": "Frog",
+      "group": "Animals",
+      "idle": "hop",
+      "eyeSpacing": 8,
+      "anchors": {
+        "face": [
+          32,
+          43
+        ],
+        "top": [
+          32,
+          40
+        ]
+      }
+    },
+    {
+      "id": "body.axolotl",
+      "name": "Axolotl",
+      "group": "Animals",
+      "eyeSpacing": 7,
+      "anchors": {
+        "face": [
+          32,
+          42
+        ],
+        "top": [
+          32,
+          31
+        ]
+      }
+    },
+    {
+      "id": "body.dino",
+      "name": "Dinosaur",
+      "group": "Creatures",
+      "idle": "stomp",
+      "eyeSpacing": 3,
+      "anchors": {
+        "face": [
+          43,
+          31
+        ],
+        "top": [
+          42,
+          24
+        ]
+      }
+    }
+  ],
+  "parts": [
+    {
+      "id": "eyes.dot",
+      "kind": "eyes",
+      "name": "Dot",
+      "anchor": "face"
+    },
+    {
+      "id": "eyes.round",
+      "kind": "eyes",
+      "name": "Round",
+      "anchor": "face"
+    },
+    {
+      "id": "eyes.sparkle",
+      "kind": "eyes",
+      "name": "Sparkle",
+      "anchor": "face"
+    },
+    {
+      "id": "mouth.default",
+      "kind": "mouth",
+      "name": "Classic",
+      "anchor": "face"
+    },
+    {
+      "id": "mouth.cat",
+      "kind": "mouth",
+      "name": "Kitty",
+      "anchor": "face"
+    },
+    {
+      "id": "mouth.fang",
+      "kind": "mouth",
+      "name": "Fang",
+      "anchor": "face"
+    },
+    {
+      "id": "markings.none",
+      "kind": "markings",
+      "name": "None",
+      "anchor": "face"
+    },
+    {
+      "id": "markings.belly",
+      "kind": "markings",
+      "name": "Belly",
+      "anchor": "face"
+    },
+    {
+      "id": "markings.spots",
+      "kind": "markings",
+      "name": "Spots",
+      "anchor": "face"
+    },
+    {
+      "id": "markings.cheeks",
+      "kind": "markings",
+      "name": "Cheeks",
+      "anchor": "face"
+    },
+    {
+      "id": "acc.leaf",
+      "kind": "accessory",
+      "name": "Leaf",
+      "anchor": "top",
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.ghost",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ],
+      "excludes": [
+        "acc.hat.*",
+        "acc.bow"
+      ]
+    },
+    {
+      "id": "acc.bow",
+      "kind": "accessory",
+      "name": "Bow",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf"
+      ]
+    },
+    {
+      "id": "acc.hat.cap",
+      "kind": "accessory",
+      "name": "Cap",
+      "anchor": "top",
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.ghost",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ],
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf"
+      ]
+    },
+    {
+      "id": "acc.hat.crown",
+      "kind": "accessory",
+      "name": "Crown",
+      "anchor": "top",
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.ghost",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ],
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf"
+      ]
+    },
+    {
+      "id": "acc.glasses",
+      "kind": "accessory",
+      "name": "Glasses",
+      "anchor": "face",
+      "excludes": [
+        "acc.face.*"
+      ]
+    },
+    {
+      "id": "acc.hat.beanie",
+      "kind": "accessory",
+      "name": "Cloud beanie",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf",
+        "acc.bow"
+      ],
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.ghost",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ]
+    },
+    {
+      "id": "acc.hat.bucket",
+      "kind": "accessory",
+      "name": "Sunday bucket hat",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf",
+        "acc.bow"
+      ],
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.ghost",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ]
+    },
+    {
+      "id": "acc.hat.wizard",
+      "kind": "accessory",
+      "name": "Stargazer hat",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf",
+        "acc.bow"
+      ],
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.ghost",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ]
+    },
+    {
+      "id": "acc.hat.mushroom",
+      "kind": "accessory",
+      "name": "Toadstool",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf",
+        "acc.bow"
+      ],
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.ghost",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ]
+    },
+    {
+      "id": "acc.hat.beret",
+      "kind": "accessory",
+      "name": "Artist\u2019s beret",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf",
+        "acc.bow"
+      ],
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.ghost",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ]
+    },
+    {
+      "id": "acc.hat.headphones",
+      "kind": "accessory",
+      "name": "Studio headphones",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf",
+        "acc.bow"
+      ]
+    },
+    {
+      "id": "acc.hat.flower",
+      "kind": "accessory",
+      "name": "Daisy crown",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf",
+        "acc.bow"
+      ]
+    },
+    {
+      "id": "acc.hat.halo",
+      "kind": "accessory",
+      "name": "Little halo",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf",
+        "acc.bow"
+      ]
+    },
+    {
+      "id": "acc.hat.antenna",
+      "kind": "accessory",
+      "name": "Space antennae",
+      "anchor": "top",
+      "excludes": [
+        "acc.hat.*",
+        "acc.leaf",
+        "acc.bow"
+      ]
+    },
+    {
+      "id": "acc.clothes.sweater",
+      "kind": "accessory",
+      "name": "Cable-knit jumper",
+      "anchor": "face",
+      "excludes": [
+        "acc.clothes.*"
+      ]
+    },
+    {
+      "id": "acc.clothes.hoodie",
+      "kind": "accessory",
+      "name": "Weekend hoodie",
+      "anchor": "face",
+      "excludes": [
+        "acc.clothes.*"
+      ]
+    },
+    {
+      "id": "acc.clothes.raincoat",
+      "kind": "accessory",
+      "name": "Rainy-day coat",
+      "anchor": "face",
+      "excludes": [
+        "acc.clothes.*"
+      ]
+    },
+    {
+      "id": "acc.clothes.overalls",
+      "kind": "accessory",
+      "name": "Garden dungarees",
+      "anchor": "face",
+      "excludes": [
+        "acc.clothes.*"
+      ]
+    },
+    {
+      "id": "acc.clothes.tuxedo",
+      "kind": "accessory",
+      "name": "Tiny tuxedo",
+      "anchor": "face",
+      "excludes": [
+        "acc.clothes.*"
+      ]
+    },
+    {
+      "id": "acc.clothes.space",
+      "kind": "accessory",
+      "name": "Moon suit",
+      "anchor": "face",
+      "excludes": [
+        "acc.clothes.*"
+      ]
+    },
+    {
+      "id": "acc.clothes.sailor",
+      "kind": "accessory",
+      "name": "Sailor stripes",
+      "anchor": "face",
+      "excludes": [
+        "acc.clothes.*"
+      ]
+    },
+    {
+      "id": "acc.neck.scarf",
+      "kind": "accessory",
+      "name": "Long winter scarf",
+      "anchor": "face",
+      "excludes": [
+        "acc.neck.*"
+      ]
+    },
+    {
+      "id": "acc.neck.bowtie",
+      "kind": "accessory",
+      "name": "Party bow tie",
+      "anchor": "face",
+      "excludes": [
+        "acc.neck.*"
+      ]
+    },
+    {
+      "id": "acc.neck.bandana",
+      "kind": "accessory",
+      "name": "Explorer bandana",
+      "anchor": "face",
+      "excludes": [
+        "acc.neck.*"
+      ]
+    },
+    {
+      "id": "acc.neck.pendant",
+      "kind": "accessory",
+      "name": "Lucky star necklace",
+      "anchor": "face",
+      "excludes": [
+        "acc.neck.*"
+      ]
+    },
+    {
+      "id": "acc.back.wings",
+      "kind": "accessory",
+      "name": "Angel wings",
+      "anchor": "top",
+      "excludes": [
+        "acc.back.*"
+      ]
+    },
+    {
+      "id": "acc.back.fairy",
+      "kind": "accessory",
+      "name": "Petal wings",
+      "anchor": "top",
+      "excludes": [
+        "acc.back.*"
+      ]
+    },
+    {
+      "id": "acc.back.cape",
+      "kind": "accessory",
+      "name": "Superhero cape",
+      "anchor": "top",
+      "excludes": [
+        "acc.back.*"
+      ]
+    },
+    {
+      "id": "acc.back.backpack",
+      "kind": "accessory",
+      "name": "Adventure pack",
+      "anchor": "top",
+      "excludes": [
+        "acc.back.*"
+      ]
+    },
+    {
+      "id": "acc.face.sunglasses",
+      "kind": "accessory",
+      "name": "Sun chaser shades",
+      "anchor": "face",
+      "excludes": [
+        "acc.face.*",
+        "acc.glasses"
+      ]
+    },
+    {
+      "id": "acc.face.monocle",
+      "kind": "accessory",
+      "name": "Professor monocle",
+      "anchor": "face",
+      "excludes": [
+        "acc.face.*",
+        "acc.glasses"
+      ]
+    },
+    {
+      "id": "acc.feet.boots",
+      "kind": "accessory",
+      "name": "Puddle boots",
+      "anchor": "top",
+      "excludes": [
+        "acc.feet.*"
+      ],
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.cat",
+        "body.fox",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ]
+    },
+    {
+      "id": "acc.feet.sneakers",
+      "kind": "accessory",
+      "name": "Cloud trainers",
+      "anchor": "top",
+      "excludes": [
+        "acc.feet.*"
+      ],
+      "compatibleBodies": [
+        "body.blob",
+        "body.round",
+        "body.cat",
+        "body.fox",
+        "body.penguin",
+        "body.frog",
+        "body.axolotl",
+        "body.dino"
+      ]
+    },
+    {
+      "id": "acc.prop.wand",
+      "kind": "accessory",
+      "name": "Wish-making wand",
+      "anchor": "top",
+      "excludes": [
+        "acc.prop.*"
+      ]
+    },
+    {
+      "id": "acc.prop.coffee",
+      "kind": "accessory",
+      "name": "Morning coffee",
+      "anchor": "top",
+      "excludes": [
+        "acc.prop.*"
+      ]
+    },
+    {
+      "id": "acc.prop.balloon",
+      "kind": "accessory",
+      "name": "Party balloon",
+      "anchor": "top",
+      "excludes": [
+        "acc.prop.*"
+      ]
+    },
+    {
+      "id": "acc.prop.lantern",
+      "kind": "accessory",
+      "name": "Firefly lantern",
+      "anchor": "top",
+      "excludes": [
+        "acc.prop.*"
+      ]
+    }
+  ]
+}

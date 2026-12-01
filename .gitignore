@@ -1,0 +1,53 @@
+# Build output (IPAs, archives, DerivedData, test results)
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+*.xcresult
+*.dSYM
+
+# Swift Package Manager caches (1.6 GB of checkouts and objects)
+.build/
+.swiftpm/
+
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+
+# Model files copied in by hand; never committed (see README).
+# The small search model in Milo/SearchModel is part of the app and IS committed.
+models/
+*.gguf
+*.npz
+
+# Milo backups and anything decrypted from one: personal data
+*.milobackup
+Milo backup */
+
+# Signing material and secrets
+*.p12
+*.cer
+*.mobileprovision
+*.pem
+.env
+.env.*
+
+# Assistant and editor local state
+.claude/
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+
+# The Xcode project is generated from project.yml (run `make project`).
+# Only the lock file that pins dependency versions is kept.
+Milo.xcodeproj/*
+!Milo.xcodeproj/project.xcworkspace/
+Milo.xcodeproj/project.xcworkspace/*
+!Milo.xcodeproj/project.xcworkspace/xcshareddata/
+Milo.xcodeproj/project.xcworkspace/xcshareddata/*
+!Milo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+Milo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!Milo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved

@@ -1,0 +1,141 @@
+name: Milo
+options:
+  bundleIdPrefix: uk.victor
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.14.0"
+    CURRENT_PROJECT_VERSION: "14"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""   # set your Personal Team ID here, or pick it once in Xcode > Signing
+packages:
+  CharacterEngine:
+    path: Packages/CharacterEngine
+  AIEngine:
+    path: Packages/AIEngine
+  MLXEngine:
+    path: Packages/MLXEngine
+  KokoroEngine:
+    path: Packages/KokoroEngine
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    exactVersion: 7.12.1   # pinned: bump deliberately, and re-run the network audit
+targets:
+  Milo:
+    type: application
+    platform: iOS
+    sources:
+      - path: Milo
+        excludes: ["SearchModel"]
+      - path: Milo/SearchModel      # bge-small-en-v1.5 search embeddings (MIT), copied in as a folder
+        type: folder
+        buildPhase: resources
+    info:
+      path: Milo/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: uk.victor.milo
+            CFBundleURLSchemes: [milo]
+        # Shows Milo's Documents folder in the Files app (On My iPhone > Milo), for dropping model folders in.
+        UTExportedTypeDeclarations:   # so backups keep their .milobackup name in Files
+          - UTTypeIdentifier: uk.victor.milo.backup
+            UTTypeDescription: Milo backup
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [milobackup]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+    dependencies:
+      - target: MiloWidget
+      - target: MiloShare
+      - package: CharacterEngine
+      - package: AIEngine
+      - package: MLXEngine
+      - package: KokoroEngine
+      - package: GRDB
+        product: GRDB
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.victor.milo   # keep this identical for every build, forever
+        CODE_SIGN_ENTITLEMENTS: Milo/Milo.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Milo
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Milo listens while you hold the talk button, so you can speak instead of typing. Audio stays on this iPhone and isn't saved."
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Milo adds events you confirm, and can tell you what's on when you ask. Nothing leaves this iPhone except through your calendar's own sync."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Milo turns your speech into text on this iPhone. Nothing is sent anywhere."
+  MiloWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - MiloWidget
+      - path: Milo/Care/CareModel.swift   # shared with the app: same needs maths
+    info:
+      path: MiloWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Milo
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.victor.milo.widget
+        CODE_SIGN_ENTITLEMENTS: MiloWidget/MiloWidget.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+  MiloShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - MiloShare
+      - path: Milo/Phone/ShareInbox.swift
+      - path: Milo/Care/CareModel.swift      # WidgetSnapshot.appGroup and folder
+    info:
+      path: MiloShare/Info.plist
+      properties:
+        CFBundleDisplayName: Milo
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.victor.milo.share
+        CODE_SIGN_ENTITLEMENTS: MiloShare/MiloShare.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+  MiloTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [MiloTests]
+    dependencies:
+      - target: Milo
+      - package: CharacterEngine
+      - package: AIEngine
+      - package: GRDB
+        product: GRDB
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: uk.victor.milo.tests
+schemes:
+  Milo:
+    build:
+      targets: { Milo: all }
+    test:
+      targets:
+        - MiloTests
+        - package: CharacterEngine/CharacterEngineTests
+        - package: AIEngine/AIEngineTests
