@@ -1,95 +1,159 @@
 # Milo
 
-Private, offline-first companion for iPhone.
+A private AI assistant for iPhone that runs entirely on the phone.
 
-## Character redesign (1 December 2026)
+Milo is a small 3D character you can talk to. Behind it is a language model running on the iPhone's own chip: no account, no cloud, no analytics, and no networking code in the app at all. It learns about you from your conversations and documents, answers questions from what you've given it, and helps with everyday things on the phone, such as your calendar, reminders, messages and calls.
 
-Milo now uses native 3D geometry with soft lighting, touch-following gaze, tap reactions, idle dozing, and conversation expressions. The creator retains the saved body, palette, face, accessory and motion choices; existing appearance exports still work. Reduce Motion disables movement. No remote assets or web renderer are used.
+> **Status:** a personal project, in active development and installed by sideloading (it isn't on the App Store). Expect rough edges: a 2–4 billion parameter model on a phone is far less capable than a cloud assistant.
 
-Care and games have been retired from the app experience: no feeding, bathing, needs bars, care nudges or needs-derived expressions. The widget shows the character, and Siri offers a greeting. Legacy care records remain readable for backup compatibility. The old pixel renderer/art guide and phase roadmap below describe the previous implementation.
+## What Milo can do
 
-The 3D bodies have separate sculpted core meshes and species proportions (sitting cat, narrow-chested fox, crouching frog, long-necked dinosaur, broad-headed axolotl, upright penguin, bell-shaped ghost, round and blob). Geometry and fit anchors live in `Packages/CharacterEngine/Sources/CharacterEngine/Rendering/CharacterBody.swift`.
+**Chat and talk**
+- Chat with a language model running on the iPhone. Replies stream in and are formatted: headings, bold and italic, lists, tables, code blocks and simple maths.
+- Talk mode for hands-free conversation, with on-device speech recognition and either the built-in iOS voices or the optional Kokoro voice.
+- Attach a PDF, book, text file or photo straight into the chat.
 
-The wardrobe offers 37 pieces across seven categories, 20 palettes with independent outfit colour, three surface finishes, and 12 complete looks. The creator keeps its preview visible and swaps conflicting pieces automatically. Clothing follows the actual body mesh. Geometry lives in `CharacterWardrobe.swift`; curated looks and categories live in `Catalog/CharacterLooks.swift`. New optional appearance fields (`outfitPaletteID`, `finish`) preserve older JSON imports.
+**Remember you**
+- Picks up lasting facts as you chat ("I live in Leeds", "my sister is called Ana") and shows a note under the reply whenever it saves one.
+- Accepts corrections: "No, I support them, I don't play for them" rewrites the saved fact instead of adding a contradicting one.
+- Reads your own documents, such as a CV, for facts about you, and only once it has checked that the document is really about you and not, say, a novel.
+- Every memory is visible and editable in Settings → Memories. You can also export them to edit on a computer (see [Editing memories on a computer](#editing-memories-on-a-computer)).
 
-Home and chat show short reaction bubbles for greetings, touch, dozing, new outfits, listening and thinking. These are local character asides: they are not AI answers, not spoken aloud and not saved in the conversation. They disappear after five seconds.
+**Know your documents**
+- Library of PDFs, EPUB books, text, Markdown and images (the text in images is read on the device).
+- Questions are matched to the right passages by meaning and by keywords, and replies show which document and page they came from.
+- Ask "where did you get that?" to see whether an answer came from your documents, your memories or the model's general knowledge.
 
-For an optional rendered lookbook and bare-body comparison, run `MILO_LOOKBOOK_DIRECTORY="/absolute/output/path" swift test --package-path Packages/CharacterEngine` on the Mac. Ordinary test runs write no preview files.
+**Work with the phone**
+- Calendar: add events (always confirmed with a card first, to any calendar on the phone, Google and Outlook included) and ask "what's on this week?", "and tomorrow?" or "when's my next meeting?".
+- Reminders with notifications, set from a sentence ("remind me to call the dentist on Friday at 10").
+- Message drafts that open in Messages already addressed, so you send them yourself.
+- Call, FaceTime, email or WhatsApp a contact by name; open apps; play music on Spotify or Apple Music; search YouTube, Maps or the App Store; run your Shortcuts; ask for the time or battery level.
+- Siri and Shortcuts phrases ("Talk to Milo", "Ask Milo"), a Home Screen widget that opens talk mode, and Share to Milo from other apps.
 
-- Phase 1: app shell, Home screen, pixel renderer.
-- Phase 2: character creator, asset manifest, art pipeline, appearance saved in SQLite (GRDB), JSON import/export.
-- Phase 3: chat with a mock model (streaming, stop, retry, copy), conversation history in SQLite, crash recovery, whole-database backup and restore via the Files app (Settings tab).
-- Phase 5: memories ("remember that…", suggestions you approve, recall into prompts, Settings > Memories).
-- Phase 6: reminders from chat with a confirmation card, local notifications, Settings > Reminders, signing-expiry warning.
-- Phase 7: document library (PDF, text, Markdown, photos with OCR), "use my documents" in chat with page citations.
-- Phase 8: push-to-talk with on-device speech recognition, replies read aloud.
-- Phase 9: encrypted full backup and restore, privacy page, delete all data, audit of every executable, build record.
-- Phase 10: bodies are data (manifest + PNGs); new dinosaur, axolotl, fox, penguin and frog with their own idle animations.
-- Phase 11: care: needs, feed/play/bath/bed/pet, Snack Catch and Peekaboo, gentle nudges, Home Screen widget.
-- Phase 12: calendar (add with confirmation, "what's on tomorrow?"), message drafts you send yourself, Siri and Shortcuts, Share to Milo, permissions screen.
-- Phase 4: on-device model via MLX (Settings > Model): import a model folder from Files, checksums, model switching, prompt builder with a token budget, memory diagnostics, memory-limit entitlement for the sideload IPA.
+**Character**
+- A customisable 3D character (several body types, outfits, palettes and finishes) that reacts to touch, listening and thinking. Reduce Motion is respected.
 
-## Layout
-- `Docs/spikes/`: decision records from spikes (Phase 4 runtime choice).
-- `Docs/roadmap-phases-10-12.md`: post-v1 plan (more bodies, care and activities, phone integration).
-- `Milo/`: the app (Features, Persistence).
-- `Packages/MLXEngine/`: the MLX runtime (`MLXModelProvider`, Hub-free tokenizer). Real models run only on an iPhone, not the simulator.
-- `Packages/AIEngine/`: the `LocalModelProvider` protocol and `MockModelProvider`. In chat, a message containing "long" gets a long reply and "fail" makes the mock fail, for testing stop and retry.
-- `Packages/CharacterEngine/`: models, manifest, renderer and sprites, as a local Swift package. Drawing new art: see `Packages/CharacterEngine/ART.md`.
-- Package tests run fast on the Mac too: `cd Packages/CharacterEngine && swift test` (same for `Packages/AIEngine`).
+### What it can't do
 
-## First run (MacBook)
-1. `brew install xcodegen`, and from Phase 4 on: `xcodebuild -downloadComponent MetalToolchain` (MLX compiles GPU kernels; about 840 MB)
-2. `cd Milo && make project`  (generates Milo.xcodeproj from project.yml)
-3. Open Milo.xcodeproj > Milo target > Signing & Capabilities > pick your Personal Team.
-4. Plug in the iPhone, enable Developer Mode, press Run. (Or `make device`.)
+iOS keeps each app's data private from other apps. Milo can't read your WhatsApp, Messages or email, can't float over other apps, and can't send anything on your behalf: it opens the right app with everything filled in and you tap send. Its widget can't use the microphone.
 
-## Simulator choice
-`make test` and `make ipa` use `SIM` (default `name=iPhone 17 Pro Max`). If you have two simulators with that name, pass one by ID:
-`SIM="platform=iOS Simulator,id=<UDID>" make test`
+## Privacy
 
-## Install, sign and refresh (SideStore)
-1. `make ipa PHASE=pN` (or take the newest `build/pN/Milo-pN-unsigned.ipa`).
-2. AirDrop the IPA to the iPhone, save to Files, then SideStore > My Apps > + > pick it.
-3. Run GetMoreRam on Milo, then refresh Milo in SideStore.
-4. **Refresh every week** in SideStore. Free signing lasts 7 days; Milo warns two days ahead and sends a notification the day before.
-5. Stick with SideStore for real data. An Xcode install is a different app with its own, empty data.
-6. Before anything risky (a new install route, a reset), export a backup: Settings > Export backup.
+- **Nothing leaves the phone.** The app contains no networking code. `make audit` checks every executable in a build for networking calls; the only exceptions are the socket symbols linked in by MLX, which are listed and documented. You can confirm this in the iPhone's App Privacy Report.
+- **No downloads.** Milo never fetches models or anything else. You copy model files onto the phone yourself.
+- **Encrypted backups.** Settings → Export backup writes one `.milobackup` file with the database, documents and settings (never the models), encrypted with a passphrase (AES-GCM, key derived with PBKDF2-SHA256). Restoring shows what's inside before replacing anything.
+- **You stay in control.** Every memory can be viewed, edited or deleted, learning can be switched off, and Settings has a "delete all data" option.
 
-## Extensions and SideStore
-Milo has two extensions: a Home Screen widget (`MiloWidget`) and Share to Milo (`MiloShare`). They share an App Group (`group.uk.victor.milo`) for the widget snapshot and the share inbox. With a free Apple ID, SideStore registers one App ID per app and extension (three for Milo) and free accounts can register only 10 a week, so avoid repeatedly installing different test builds in one week.
+## How it works
 
-## On-phone checks
-Everything that can only be checked on the iPhone is listed in `Docs/phone-checklist.md`.
+| Part | What it does |
+|---|---|
+| `Milo/` | The SwiftUI app: chat, talk mode, memories, library, phone actions, settings, backups. Data lives in SQLite through [GRDB](https://github.com/groue/GRDB.swift). |
+| `Packages/AIEngine` | The model interface, prompt building and the rules for learning and recalling facts. Includes a mock model for development. |
+| `Packages/MLXEngine` | Runs language models and the search model on the iPhone's GPU with [MLX](https://github.com/ml-explore/mlx-swift). |
+| `Packages/KokoroEngine` | The optional Kokoro text-to-speech voice (vendored; see its `VENDORED.md`). |
+| `Packages/CharacterEngine` | The 3D character, its wardrobe and its reactions. |
+| `MiloWidget`, `MiloShare` | The Home Screen widget and the Share to Milo extension. |
+| `Tools/memory-editor.html` | An offline page for editing Milo's memories on a computer. |
 
-## Backups
-Settings > Export backup makes one `.milobackup` file: database, documents and settings (never models), encrypted with your passphrase by default (AES-GCM, key from PBKDF2-SHA256). Restore shows what's inside before replacing anything, refuses a wrong passphrase without changing anything, and keeps a copy of the replaced data in the app. Phase 3 `.sqlite` backups still restore.
+A few design choices worth knowing:
 
-## Build record
-Each `build/pN/` holds the IPA, `SHA256SUMS`, `toolchain.txt` (Xcode version), `Package.resolved` (exact package versions) and `dSYMs`. Packages are pinned exactly in `project.yml` and `Packages/*/Package.swift`.
+- **Commands are handled by code, not the model.** Calendar, reminders, phone actions, greetings and "where did you get that?" are understood by the app and answered directly. A small model can't be trusted to claim it did something, so it isn't asked to.
+- **Facts are checked before they're kept.** Facts aren't saved from questions. Every name and number in a fact must appear in what you actually said, and a newer fact about where you live, your name or your job replaces the old one.
+- **Prompt changes are measured.** `Packages/MLXEngine/Tests/MLXEngineTests/ScenarioTests.swift` replays real conversations against a real model on the Mac and scores the answers, so changes to prompts or memory rules are measured rather than guessed.
 
-## Getting a model onto the phone
-1. On the Mac, get an MLX model folder, e.g. `mlx-community/Qwen3.5-2B-MLX-4bit` (about 1.6 GB). It must contain `config.json`, `*.safetensors` and `tokenizer.json`.
-2. Copy the folder to the iPhone (Finder > iPhone > Files, or AirDrop to Files).
-3. In the Files app, move the folder into On My iPhone > Milo > Models (under LiveContainer, Milo's Documents/Models inside LiveContainer's Data folder; the Model screen shows the path). In Milo: Settings > Model > Install. Milo checks it, moves it in with checksums, and switches to it. "Pick a folder instead" (the file picker, which copies) is the fallback.
+## Requirements
 
-### Kokoro voice (optional)
+- An iPhone running iOS 26 with enough memory for the model you choose (the 4B model needs about 4 GB free). Milo is developed and tested on an iPhone 17 Pro Max.
+- A Mac with Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+- A language model in MLX format (see [Adding a language model](#adding-a-language-model)).
 
-Talk mode works with the built-in iOS voices. For a more natural voice, add Kokoro-82M:
+## Building
 
-1. The folder `Models/Kokoro-82M` on the Mac holds `kokoro-v1_0.safetensors` (327 MB) and `voices.safetensors` (14 MB, 28 voices).
-2. Copy that folder to the iPhone and move it into Milo's Models folder, the same place as the language model.
-3. In Milo: Settings > Model > Install (under "Voice ready to install"). Milo checks the model's SHA-256 before accepting it.
-4. Settings > Voice > Milo's voice: pick a Kokoro voice.
+```bash
+brew install xcodegen
+```
 
-With Kokoro, Milo finishes writing a reply before speaking it, because the language model and the voice can't use MLX at the same moment. The Kokoro code is vendored in `Packages/KokoroEngine`; sources and licences are in its `VENDORED.md`.
+```bash
+xcodebuild -downloadComponent MetalToolchain
+```
 
-## Memory limit
-The sideload IPA carries `com.apple.developer.kernel.increased-memory-limit` (`Milo/Milo-sideload.entitlements`, applied by `scripts/build-ipa.sh`). Run GetMoreRam, then refresh or reinstall. Check Settings > Model > "Free memory at launch": roughly 6 GB means it's active, about 3 GB means it isn't. Builds installed from Xcode with a free Apple ID don't get it.
+```bash
+make project
+```
 
-## Per-phase IPA
-`make ipa PHASE=p1` -> build/p1/Milo-p1-unsigned.ipa (+ SHA256SUMS), ready for SideStore/AltStore.
+The second command installs the Metal toolchain MLX needs to compile its GPU kernels (about 840 MB). `make project` generates `Milo.xcodeproj` from `project.yml`; open it in Xcode, choose your team under Signing & Capabilities, and run.
 
-## Rules
-- Never change the bundle ID (uk.victor.milo) once real data exists; pick ONE install route (Xcode or SideStore).
-- No networking code in the app. Xcode fetches the pinned GRDB package at build time; the app itself never connects. Audit: `make audit PHASE=p1` (checks URLSession, nw_, CFNetwork, socket). Also check the App Privacy Report on the phone.
+Before installing, change `bundleIdPrefix`, the app's URL name and the App Group (`group.uk.victor.milo`) in `project.yml` and the entitlements files to your own. Once Milo holds real data, don't change the bundle ID again, or the phone treats it as a new, empty app.
+
+Other `make` targets:
+
+| Command | What it does |
+|---|---|
+| `make test` | Runs the app's tests in the simulator (`SIM="platform=iOS Simulator,id=<UDID>"` picks a simulator). |
+| `make device` | Builds a release version and installs it on a connected iPhone. |
+| `make ipa PHASE=p27` | Runs the tests, then builds an unsigned `build/p27/Milo-p27-unsigned.ipa` (version 0.27) for sideloading, with checksums, the exact package versions and debug symbols. |
+| `make audit PHASE=p27` | Checks that build for networking code. |
+
+The Swift packages can also be tested on their own, which is faster: `cd Packages/AIEngine && swift test`.
+
+Real models only run on an iPhone. In the simulator Milo uses a "practice brain" that gives canned replies, which is enough for working on everything except the answers themselves.
+
+## Installing on an iPhone
+
+**From Xcode:** plug in the iPhone, enable Developer Mode and press Run (or `make device`).
+
+**By sideloading (SideStore or AltStore):** build an IPA with `make ipa`, AirDrop it to the phone and add it in SideStore. With a free Apple ID:
+- refresh the app every 7 days (Milo warns you two days before it expires);
+- run GetMoreRam on Milo before refreshing, so the app is allowed enough memory for the model (Settings → Model shows "Free memory at launch": about 6 GB means it worked);
+- Milo and its two extensions use three of the ten App IDs a free account may register per week.
+
+Pick one install route and keep it: an Xcode install and a SideStore install are separate apps with separate data. Export a backup before changing anything risky.
+
+## Adding a language model
+
+Milo works with MLX-format models. Tested so far:
+
+| Model | Size | Notes |
+|---|---|---|
+| `mlx-community/Qwen3.5-4B-MLX-4bit` | about 3 GB | Recommended. Clearly better at remembering and at following a conversation. |
+| `mlx-community/Qwen3.5-2B-MLX-4bit` | about 1.6 GB | About twice as fast, but makes more mistakes. |
+
+1. Download the model folder on a computer. It needs `config.json`, the `.safetensors` weights and `tokenizer.json`.
+2. Copy the folder to the iPhone (AirDrop, or Finder → iPhone → Files).
+3. In the Files app, move it into **On My iPhone → Milo → Models**.
+4. In Milo: Settings → Model → Install. Milo checks the files, moves them in and switches to the new model.
+
+**Optional Kokoro voice:** copy the `Kokoro-82M` folder (`kokoro-v1_0.safetensors` and `voices.safetensors`) into the same Models folder, install it from Settings → Model, then pick a Kokoro voice under Settings → Voice. Milo checks the file's checksum before accepting it. With Kokoro, Milo finishes writing a reply before it starts speaking, because the voice and the language model can't use the GPU at the same time.
+
+## Editing memories on a computer
+
+1. On the iPhone: Settings → Memories → ⋯ → **Export for editing**, then AirDrop the file to the computer. The file is not encrypted, so delete it when you're done.
+2. Open `Tools/memory-editor.html` in a browser and drop the file onto it. The page works offline and can't connect to anything. It shows Milo's memories as a network around you and the sources they came from, and flags clashes, vague facts and facts read from documents that aren't about you.
+3. Edit, merge, delete or move memories, and mark documents as about you or not. Then **Save file** and send it back.
+4. On the iPhone: ⋯ → **Import edited file**. Milo shows every change before applying it, and keeps anything it learned after the export.
+
+## Testing
+
+- **Unit tests:** `make test`, plus `swift test` in each package.
+- **Real-model tests:** link a model folder to `Packages/MLXEngine/.testmodel` and run the `ScenarioTests` suite from `Packages/MLXEngine` with `xcodebuild test`. These are skipped when no model is linked.
+- **On the phone:** anything that can only be checked on a real iPhone (permissions, notifications, talk mode, the memory limit) is listed in [`Docs/phone-checklist.md`](Docs/phone-checklist.md).
+
+## Further reading
+
+- [`Docs/roadmap-phases-13-plus.md`](Docs/roadmap-phases-13-plus.md): where Milo is going, and what iOS does and doesn't allow.
+- [`Docs/spikes/`](Docs/spikes/): records of technical decisions, such as the choice of MLX.
+- [`Packages/CharacterEngine/ART.md`](Packages/CharacterEngine/ART.md): working on the character.
+
+## Third-party software and models
+
+| Component | Licence |
+|---|---|
+| [GRDB.swift](https://github.com/groue/GRDB.swift) | MIT |
+| [mlx-swift](https://github.com/ml-explore/mlx-swift), [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) | MIT |
+| [swift-tokenizers](https://github.com/DePasqualeOrg/swift-tokenizers) | Apache-2.0 |
+| KokoroSwift, MisakiSwift, MLXUtilsLibrary (vendored) | MIT / Apache-2.0, see `Packages/KokoroEngine/VENDORED.md` |
+| bge-small-en-v1.5 search model (bundled) | MIT |
+| Qwen3.5 language models (not bundled) | Apache-2.0 |
+| Kokoro-82M voice (not bundled) | Apache-2.0 |
