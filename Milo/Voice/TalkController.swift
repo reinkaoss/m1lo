@@ -219,7 +219,9 @@ final class TalkController {
                 if replyID == nil { replyID = m.id }
                 if m.id == replyID {
                     reply = m.text
-                    if done || !speaker.waitsForWholeReply {
+                    // A card is read out once, briefly, below; not as "Shall I add this?" plus every detail.
+                    let hasCard = m.context?.card?.status == .pending
+                    if !hasCard, done || !speaker.waitsForWholeReply {
                         let (sentences, upTo) = SpokenText.sentences(in: m.text, from: spokenUpTo, final: done)
                         spokenUpTo = upTo
                         for s in sentences { say(s) }
@@ -234,7 +236,7 @@ final class TalkController {
             if m.state == .failed { say("Sorry, something went wrong there.") }
             if let card = m.context?.card, card.status == .pending {
                 pendingCard = (card, m.id)
-                say("\(card.title), \(card.detail). Say yes or no.")
+                say(SpokenText.question(for: card))
             }
         }
         if state == .thinking { say("Sorry, I didn't catch an answer.") }   // nothing came back
@@ -300,6 +302,41 @@ enum SpokenText {
             consumed = rest.count
         }
         return (out, offset + consumed)
+    }
+
+    /// A card as one short spoken question: "Meeting, Friday at 1 pm. Add it?"
+    static func question(for card: ActionCard, now: Date = .now, calendar: Calendar = .current) -> String {
+        switch card.kind {
+        case .calendarEvent:
+            guard let d = card.decodePayload(EventDraft.self) else { break }
+            return "\(d.title), \(when(d.start, now: now, calendar: calendar)). Add it?"
+        case .reminder:
+            guard let d = card.decodePayload(ReminderDraft.self), d.recurrence == .none else { return "\(card.title), \(card.detail). Set it?" }
+            return "\(d.title), \(when(d.date, now: now, calendar: calendar)). Set it?"
+        case .messageDraft:
+            return "\(card.title): \(card.detail) Open it in Messages?"
+        case .memory: break
+        }
+        return "\(card.title). Yes or no?"
+    }
+
+    /// "today at 1 pm", "tomorrow at 9:30 am", "Friday at 1 pm", "Friday 11 December at 1 pm".
+    static func when(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB"); f.calendar = calendar; f.timeZone = calendar.timeZone
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        let hour = (c.hour ?? 0) % 12 == 0 ? 12 : (c.hour ?? 0) % 12
+        let minutes = (c.minute ?? 0) == 0 ? "" : String(format: ":%02d", c.minute ?? 0)
+        let time = "\(hour)\(minutes) \((c.hour ?? 0) < 12 ? "am" : "pm")"
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        let day: String
+        switch days {
+        case 0: day = "today"
+        case 1: day = "tomorrow"
+        case 2...6: f.dateFormat = "EEEE"; day = f.string(from: date)
+        default: f.dateFormat = "EEEE d MMMM"; day = f.string(from: date)
+        }
+        return "\(day) at \(time)"
     }
 
     /// Strips what sounds wrong read aloud: markdown, citation markers, links and list bullets.

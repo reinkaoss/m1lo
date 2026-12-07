@@ -9,16 +9,7 @@ enum MemoryExtractor {
         var category: Memory.Category
     }
 
-    static let system = """
-        You pick out lasting facts about the user from their message, to remember for future conversations.
-        Reply with JSON only, no other text, in exactly this shape:
-        {"memories": [{"text": "The user ...", "category": "fact"}]}
-        category is one of: fact, preference, person, goal, other.
-        Write each memory in the third person, starting "The user". Include only things worth remembering for weeks:
-        names, relationships, likes and dislikes, plans, goals. Skip small talk, questions and anything about the assistant.
-        If there is nothing worth remembering, reply {"memories": []}.
-        """
-
+    static var system: String { MemoryPrompts.extractorSystem }
     static func prompt(for userText: String) -> PromptPackage {
         PromptPackage(system: system, messages: [PromptMessage(role: .user, text: userText)])
     }
@@ -44,11 +35,9 @@ enum MemoryExtractor {
         var out: [Candidate] = []
         for item in items.prefix(3) {
             guard var text = (item["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  let category = (item["category"] as? String).flatMap({ Memory.Category(rawValue: $0.lowercased()) })
-            else { continue }
-            text = text.replacingOccurrences(of: "\n", with: " ")
-            guard (8...200).contains(text.count), !text.hasSuffix("?"),
-                  !text.lowercased().contains("assistant"), !text.contains("{") else { continue }
+                  let clean = MemoryPrompts.cleanFact(text) else { continue }
+            let category = (item["category"] as? String).flatMap({ Memory.Category(rawValue: $0.lowercased()) }) ?? .other
+            text = clean
             if !out.contains(where: { normalised($0.text) == normalised(text) }) {
                 out.append(Candidate(text: text, category: category))
             }
@@ -74,6 +63,18 @@ enum MemoryExtractor {
         }
     }
 
+    /// "Update your memory", "remember that", "no, a memory": save what was just said, with no fact in the message itself.
+    static func asksToUpdate(_ text: String) -> Bool {
+        text.lowercased().range(of: #"\b(update|fix|correct|change|refresh|add (this|that|it) to|save (this|that|it) (to|in))\b.*\b(your|my|the) (memory|memories|notes)\b|^\W*(please )?(remember|save|note|memori[sz]e) (that|this|it)\W*$|^\W*(no,? )?(a|your|in your) memory\b"#,
+                                options: .regularExpression) != nil
+    }
+
+    /// The user is putting Milo right: "No, I…", "I don't…", "I just said…", "that's wrong".
+    static func isCorrection(_ text: String) -> Bool {
+        text.lowercased().range(of: #"^\W*(no\b|nope\b|wrong\b|incorrect\b|that'?s (wrong|not|incorrect)|not (true|right|quite)|actually\b|i (don'?t|do not|didn'?t|never|am not)\b|i'm not\b|i just (said|told)|i (said|told you)|you('re| are) wrong|you got (it|that) wrong)"#,
+                                options: .regularExpression) != nil
+    }
+
     /// "Remember that my sister is called Ana" → "my sister is called Ana".
     static func explicitRequest(_ text: String) -> String? {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -81,6 +82,9 @@ enum MemoryExtractor {
             #"^(?:please\s+)?(?:can you\s+)?remember(?:\s+that)?[:,]?\s+(.+)$"#,
             #"^(?:please\s+)?don'?t forget(?:\s+that)?[:,]?\s+(.+)$"#,
             #"^(?:please\s+)?make a note(?:\s+that)?[:,]?\s+(.+)$"#,
+            #"^(?:please\s+)?(?:can you\s+)?(?:add|save|put|store|keep|note)(?:\s+(?:this|that|it))?(?:\s+down)?\s+(?:to|in)\s+(?:your|my|the)\s+(?:memory|memories|notes)[:,]?\s+(?:that\s+)?(.+)$"#,
+            #"^(?:please\s+)?(?:can you\s+)?update\s+your\s+(?:memory|memories|notes)(?:\s*[:,]\s*|\s+(?:that|with|to say)\s+)(.+)$"#,
+            #"^(?:please\s+)?(?:from now on\s+)?(call me\s+.+)$"#,
         ]
         for p in patterns {
             guard let re = try? NSRegularExpression(pattern: p, options: [.caseInsensitive, .dotMatchesLineSeparators]),

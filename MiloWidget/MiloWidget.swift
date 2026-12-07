@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// Milo on the Home Screen: mood and the most urgent need, from the snapshot the app writes.
+/// Milo on the Home Screen and Lock Screen: the character, from the snapshot the app writes.
 struct MiloEntry: TimelineEntry {
     let date: Date
     let name: String
@@ -31,38 +31,30 @@ struct MiloProvider: TimelineProvider {
     }
 }
 
+/// Just Milo, as large as the widget allows. Tapping it opens Milo already listening.
 struct MiloWidgetView: View {
     let entry: MiloEntry
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
         Group {
-            if family == .systemSmall {
-                VStack(spacing: 4) {
-                    milo.frame(height: 90)
-                    Text(entry.name).font(.headline)
-                }
-            } else {
-                HStack(spacing: 14) {
-                    milo.frame(width: 120, height: 120)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(entry.name).font(.headline)
-                        Text("A little company.").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
+            switch family {
+            case .accessoryCircular:
+                ZStack { AccessoryWidgetBackground(); Image(systemName: "waveform").font(.title2) }
+            default:
+                milo.padding(family == .systemSmall ? -6 : 0)
             }
         }
-        .widgetURL(URL(string: "milo://home"))
+        .widgetURL(URL(string: "milo://talk"))
         .containerBackground(Color(red: 0.11, green: 0.12, blue: 0.17), for: .widget)
-        .foregroundStyle(.white)
+        .accessibilityLabel("Talk to \(entry.name)")
     }
 
     @ViewBuilder private var milo: some View {
         if let image = entry.image {
             Image(uiImage: image).resizable().aspectRatio(1, contentMode: .fit)
-                .accessibilityLabel("\(entry.name)")
         } else {
-            Image(systemName: "face.smiling").resizable().aspectRatio(contentMode: .fit)
+            Image(systemName: "face.smiling").resizable().aspectRatio(contentMode: .fit).padding(24).foregroundStyle(.white)
         }
     }
 }
@@ -72,7 +64,7 @@ struct MiloWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "MiloWidget", provider: MiloProvider()) { MiloWidgetView(entry: $0) }
             .configurationDisplayName("Milo")
-            .description("A little company on your Home Screen.")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .description("Tap to talk to Milo.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
     }
 }

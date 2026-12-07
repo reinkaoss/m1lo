@@ -70,6 +70,7 @@ targets:
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Milo listens while you hold the talk button, so you can speak instead of typing. Audio stays on this iPhone and isn't saved."
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Milo adds events you confirm, and can tell you what's on when you ask. Nothing leaves this iPhone except through your calendar's own sync."
+        INFOPLIST_KEY_NSContactsUsageDescription: "Milo looks up a contact's number or email only when you ask it to call, message or email that person. Nothing is copied or leaves this iPhone."
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Milo turns your speech into text on this iPhone. Nothing is sent anywhere."
   MiloWidget:
     type: app-extension

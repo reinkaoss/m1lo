@@ -51,3 +51,10 @@ Milo.xcodeproj/project.xcworkspace/xcshareddata/*
 !Milo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 Milo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
 !Milo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+
+# A language model linked in for Mac-side tests
+.testmodel
+.testdata
+
+# Memory files exported for editing: personal data
+Milo memories*.json

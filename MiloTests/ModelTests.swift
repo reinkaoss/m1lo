@@ -159,6 +159,17 @@ struct ModelControllerTests {
         #expect(relaunched.provider.current is MockModelProvider)
     }
 
+    @Test func aNewlyImportedModelBecomesTheActiveOne() async throws {
+        let lib = try tempLibrary()
+        let first = try await lib.importFolder(try makeModelFolder()) { _ in }
+        let c = ModelController(library: lib, defaults: defaults())
+        c.select(first)
+        c.importPicked([try makeModelFolder()])
+        await c.waitForWork()
+        #expect(c.installed.count == 2)
+        #expect(c.activeID != first.id && c.activeID != nil)   // the 4B sat unused on the phone because of this
+    }
+
     @Test func aMissingSavedModelFallsBackToPractice() {
         let store = defaults()
         store.set(UUID().uuidString, forKey: "activeModelID")

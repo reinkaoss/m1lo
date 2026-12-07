@@ -145,9 +145,9 @@ public actor MLXModelProvider: LocalModelProvider {
             parameters.maxTokens = options.maxTokens
             parameters.temperature = Float(options.temperature)
             // Qwen's recommended settings for direct answers; curbs the "Canada… wait… no" loops.
-            parameters.topP = 0.8
-            parameters.topK = 20
-            parameters.presencePenalty = 1.5
+            parameters.topP = Float(options.topP)
+            parameters.topK = options.topK
+            parameters.presencePenalty = options.presencePenalty > 0 ? Float(options.presencePenalty) : nil
             let session = ChatSession(model, instructions: prompt.system, generateParameters: parameters,
                                       additionalContext: ["enable_thinking": false])   // Qwen: answer directly
             let messages = prompt.messages.map { m -> Chat.Message in

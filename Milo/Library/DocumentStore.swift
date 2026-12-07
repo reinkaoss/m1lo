@@ -1,3 +1,4 @@
+import AIEngine
 import Foundation
 import GRDB
 import Observation
@@ -14,6 +15,8 @@ struct LibraryDocument: Identifiable, Hashable, Sendable {
     var error: String?
     let addedAt: Date
     var chunkCount = 0
+    /// Is it about the user themselves (their CV)? nil until Milo has read it for facts.
+    var aboutUser: Bool?
 }
 
 struct Passage: Hashable, Sendable {
@@ -35,7 +38,8 @@ extension AppDatabase {
                 LibraryDocument(id: UUID(uuidString: r["id"]) ?? UUID(), title: r["title"], fileName: r["fileName"],
                                 kind: DocumentText.Kind(rawValue: r["kind"]) ?? .text, bytes: r["bytes"], pageCount: r["pageCount"],
                                 status: LibraryDocument.Status(rawValue: r["status"]) ?? .failed, error: r["error"],
-                                addedAt: Date(timeIntervalSinceReferenceDate: r["addedAt"]), chunkCount: r["chunkCount"])
+                                addedAt: Date(timeIntervalSinceReferenceDate: r["addedAt"]), chunkCount: r["chunkCount"],
+                                aboutUser: r["aboutUser"])
             }
         }
     }
@@ -47,6 +51,10 @@ extension AppDatabase {
                 """, arguments: [d.id.uuidString, d.title, d.fileName, d.kind.rawValue, d.bytes, d.pageCount, d.status.rawValue,
                                  d.error, d.addedAt.timeIntervalSinceReferenceDate])
         }
+    }
+
+    func setDocumentAboutUser(_ id: UUID, _ about: Bool?) throws {
+        try writer.write { db in try db.execute(sql: "UPDATE document SET aboutUser = ? WHERE id = ?", arguments: [about, id.uuidString]) }
     }
 
     func setDocumentStatus(_ id: UUID, _ status: LibraryDocument.Status, error: String? = nil, pageCount: Int? = nil) throws {
@@ -97,6 +105,14 @@ extension AppDatabase {
                 SELECT c.documentId, c.page, c.text, d.title, d.kind FROM chunk c JOIN document d ON d.id = c.documentId
                 WHERE c.documentId = ? AND d.status = 'ready' ORDER BY c.ordinal LIMIT ?
                 """, arguments: [document.uuidString, limit]).map(Self.passage)
+        }
+    }
+
+    func chunkIDs(of documents: [UUID]) throws -> [Int64] {
+        guard !documents.isEmpty else { return [] }
+        return try writer.read { db in
+            try Int64.fetchAll(db, sql: "SELECT id FROM chunk WHERE documentId IN (\(documents.map { _ in "?" }.joined(separator: ",")))",
+                               arguments: StatementArguments(documents.map(\.uuidString)))
         }
     }
 
@@ -154,6 +170,23 @@ final class DocumentStore {
 
     /// Called after the user adds documents.
     var onAdded: (() -> Void)?
+    /// Called when a document has been read and can be asked about.
+    var onReady: (() -> Void)?
+    /// Documents that are about the user themselves (their CV). Questions about the user are answered from these.
+    var personal: Set<UUID> { Set(documents.filter { $0.aboutUser == true }.map(\.id)) }
+
+    /// Marks a document as about the user or not (nil: read it again for facts).
+    func setAboutUser(_ id: UUID, _ about: Bool?) {
+        do { try db?.setDocumentAboutUser(id, about) } catch { problem = error.localizedDescription }
+        reload()
+    }
+
+    func rename(_ id: UUID, to title: String) {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        do { try db?.setDocumentTitle(id, String(t.prefix(200))) } catch { problem = error.localizedDescription }
+        reload()
+    }
 
     func importFiles(_ urls: [URL]) {
         let added = urls.compactMap { importFile($0) }
@@ -222,6 +255,7 @@ final class DocumentStore {
             }
             reload()
             embedPending()
+            if case .success = result { onReady?() }
         }
     }
 
@@ -296,9 +330,21 @@ final class DocumentStore {
     /// Ordinary chat gets nothing.
     func passages(for question: String) async -> [Passage] {
         guard !ready.isEmpty else { return [] }
-        var hits = await passagesByMeaning(question)
+        // "What was my first job?" is about the user: only their own papers can answer it, never a novel that
+        // happens to share a word. Those papers are short, so the closest passages are shown even on a weak match.
+        if MemoryPrompts.isAboutTheUser(question), !Self.isAboutDocuments(question) {
+            return await personalPassages(for: question)
+        }
         let asked = Relevance.words(question)
         let telling = (try? db?.informativeWords(asked)) ?? asked
+        // In a long book something always scores close to any sentence by meaning alone ("Gosh" found a page
+        // of The Lord of the Rings), so a passage from one must also share a telling word. Short notes needn't.
+        let long = Set(ready.filter { $0.pageCount > Self.shortDocumentPages }.map(\.id))
+        var hits = await passagesByMeaning(question).filter { p in
+            guard long.contains(p.documentID) else { return true }
+            let words = Set(Relevance.words(p.text))
+            return telling.contains { $0.count >= 4 && words.contains($0) }
+        }
         let byWords = ((try? db?.searchPassages(question, limit: Self.maxPassages * 3)) ?? [])
             .filter { Relevance.keywordRelevant(words: telling, $0.text) }
         for p in byWords where !hits.contains(p) { hits.append(p) }
@@ -313,6 +359,24 @@ final class DocumentStore {
             out.append(p)
         }
         return out
+    }
+
+    static let maxPersonalPassages = 2
+    static let shortDocumentPages = 20
+
+    private func personalPassages(for question: String) async -> [Passage] {
+        let mine = ready.filter { personal.contains($0.id) }
+        guard let db, !mine.isEmpty else { return [] }
+        let ids = Set((try? db.chunkIDs(of: mine.map(\.id))) ?? [])
+        if let embedder, let q = try? await embedder.embed([question], asQuery: true).first {
+            if vectors == nil { vectors = (try? db.allEmbeddings()) ?? [] }
+            let best = (vectors ?? []).filter { ids.contains($0.id) }.map { (id: $0.id, score: Relevance.dot(q, $0.vector)) }
+                .sorted { $0.score > $1.score }.prefix(Self.maxPersonalPassages)
+            if !best.isEmpty { return (try? db.passages(ids: best.map(\.id))) ?? [] }
+        }
+        let byWords = ((try? db.searchPassages(question, limit: 12)) ?? []).filter { personal.contains($0.documentID) }
+        if !byWords.isEmpty { return Array(byWords.prefix(Self.maxPersonalPassages)) }
+        return (try? db.openingPassages(of: mine[0].id, limit: Self.maxPersonalPassages)) ?? []
     }
 
     /// The document a question is about when it names no content: "summarise my CV", "what's in that PDF?",
@@ -351,6 +415,9 @@ final class DocumentStore {
             SourceRef(number: i + 1, documentID: p.documentID, title: p.title, page: p.page, excerpt: p.text, chapters: p.chapters ? true : nil)
         }
         let block = sources.map { "[\($0.number)] (\($0.label))\n\($0.excerpt)" }.joined(separator: "\n\n")
+        if MemoryPrompts.isAboutTheUser(text), found.allSatisfy({ personal.contains($0.documentID) }) {
+            return PromptAddition(system: MemoryPrompts.personalPassages(block), context: MessageContext(sources: sources))
+        }
         return PromptAddition(
             system: """
                 Passages from documents the user added (for example their CV or notes). They are not about you: \

@@ -160,13 +160,14 @@ struct PastMessage: Hashable, Sendable {
 }
 
 extension AppDatabase {
-    /// Finished messages from other conversations that match the question, best first.
+    /// What the user said in other conversations that matches the question, best first. Milo's own old
+    /// replies are left out: they aren't a reliable source, and showing them invites the model to repeat them.
     func searchMessages(_ query: String, excluding conversation: UUID?, limit: Int) throws -> [PastMessage] {
         guard let match = Self.ftsQuery(query) else { return [] }
         return try writer.read { db in
             try Row.fetchAll(db, sql: """
                 SELECT m.text, m.role, m.createdAt FROM message_fts JOIN message m ON m.rowid = message_fts.rowid
-                WHERE message_fts MATCH ? AND m.state IN ('complete', 'stopped') AND m.conversationId != ?
+                WHERE message_fts MATCH ? AND m.state IN ('complete', 'stopped') AND m.role = 'user' AND m.conversationId != ?
                 ORDER BY bm25(message_fts) LIMIT ?
                 """, arguments: [match, conversation?.uuidString ?? "", limit]).map {
                 PastMessage(text: $0["text"], fromUser: ($0["role"] as String) == "user", date: Date(timeIntervalSinceReferenceDate: $0["createdAt"]))

@@ -57,7 +57,7 @@ struct SettingsView: View {
                         LabeledContent("Reminders", value: "\(app.reminders.upcoming.count) upcoming")
                     }
                     NavigationLink {
-                        MemoriesView(memory: app.memory)
+                        MemoriesView(memory: app.memory, app: app)
                     } label: {
                         LabeledContent("Memories", value: app.memory.suggestions.isEmpty ? "\(app.memory.active.count)" : "\(app.memory.suggestions.count) to review")
                     }

@@ -12,7 +12,7 @@ enum ProfileLoadError: Error, LocalizedError {
 /// The app's single SQLite database. All schema changes go through `migrator`.
 struct AppDatabase: Sendable {
     /// Bump with every new migration. Stored in `schemaInfo` so backups can be checked before restoring.
-    static let schemaVersion = 7
+    static let schemaVersion = 8
 
     let writer: DatabaseQueue
 
@@ -156,6 +156,12 @@ struct AppDatabase: Sendable {
                 INSERT INTO message_fts(message_fts) VALUES ('rebuild');
                 UPDATE schemaInfo SET version = 7;
                 """)
+        }
+        m.registerMigration("v8_sources") { db in
+            // Which document a fact was read from, and whether a document is about the user (NULL: not checked yet).
+            try db.alter(table: "memory") { t in t.add(column: "sourceDocumentId", .text) }
+            try db.alter(table: "document") { t in t.add(column: "aboutUser", .boolean) }
+            try db.execute(sql: "UPDATE schemaInfo SET version = 8")
         }
         return m
     }

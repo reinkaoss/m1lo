@@ -7,6 +7,8 @@ import Observation
 struct PromptAddition: Sendable {
     var system = ""
     var context = MessageContext()
+    /// Saved facts about the user, repeated beside a question about them (see MemoryPrompts.question).
+    var userFacts: [String] = []
 }
 
 /// A feature answering a message itself, without the model (e.g. "remember that…").
@@ -46,7 +48,8 @@ final class ChatStore {
     }
 
     var personaName = "Milo"
-    let options = GenerationOptions(maxTokens: 512)
+    /// Measured against the real model: a lower temperature and a light presence penalty keep it to the facts it is given.
+    let options = GenerationOptions(maxTokens: 512, temperature: 0.3, presencePenalty: 0.6)
     /// Fits the conversation into the model's context window, leaving room for the reply.
     var promptBuilder = PromptBuilder(contextTokens: 4096, replyTokens: 512)
     /// Measurements from the most recent reply, for diagnostics.
@@ -98,6 +101,15 @@ final class ChatStore {
         messages = conversation == nil ? [] : try db.messages(in: id)
     }
 
+    /// A conversation left alone this long is over: coming back starts a new one, so the model isn't
+    /// steered by (or copying from) an old exchange. The old one stays in the conversations list.
+    static let staleAfter: TimeInterval = 30 * 60
+
+    func startFreshIfStale(now: Date = .now) {
+        guard phase == .idle, let last = messages.last, now.timeIntervalSince(last.createdAt) > Self.staleAfter else { return }
+        startNewConversation()
+    }
+
     func startNewConversation() {
         stopImmediately()
         conversation = nil   // created lazily on first send, so empty chats don't pile up
@@ -129,6 +141,16 @@ final class ChatStore {
             conversation = convo
             messages.append(try db.appendMessage(to: convo.id, role: .user, text: text, state: .complete))
             beginTurn(userText: text, allowIntercept: true)
+        } catch { problem = error.localizedDescription }
+    }
+
+    /// Something Milo says unprompted, such as what he learned from a document. Only while nothing else is happening.
+    func post(_ text: String, context: MessageContext? = nil) {
+        guard phase == .idle, let db else { return }
+        do {
+            let convo = try conversation ?? db.createConversation()
+            conversation = convo
+            messages.append(try db.appendMessage(to: convo.id, role: .assistant, text: text, state: .complete, context: context))
         } catch { problem = error.localizedDescription }
     }
 
@@ -167,8 +189,10 @@ final class ChatStore {
         let addition = await promptAddition?(userText, self) ?? PromptAddition()
         guard activeReply == turn, !Task.isCancelled else { return endTurn(turn) }
 
-        let history = messages.filter { $0.state == .complete || $0.state == .stopped }
-            .map { PromptMessage(role: $0.role == .user ? .user : .assistant, text: Self.historyText($0)) }
+        var history = Self.promptHistory(messages)
+        if let i = history.lastIndex(where: { $0.role == .user }) {
+            history[i].text = MemoryPrompts.question(history[i].text, facts: addition.userFacts)
+        }
         let prompt = promptBuilder.build(name: personaName, history: history, extraSystem: addition.system)
         let placeholder: ChatMessage
         do {
@@ -277,7 +301,8 @@ final class ChatStore {
     private func finish(_ id: UUID, state: ChatMessage.State, errorText: String? = nil) {
         defer { if activeReply == id { phase = .idle; generation = nil; activeReply = nil } }
         guard let i = messages.lastIndex(where: { $0.id == id }), messages[i].state == .streaming else { return }
-        let text = messages[i].text
+        let text = Self.tidied(messages[i].text)
+        messages[i].text = text
         do {
             if text.isEmpty && state == .stopped {
                 try db?.deleteMessage(id)          // stopped before the first word: nothing worth keeping
@@ -288,6 +313,47 @@ final class ChatStore {
                 messages[i].errorText = errorText
             }
         } catch { problem = error.localizedDescription }
+    }
+
+    /// How many recent messages the model is shown. A small model does better with a short, clean history.
+    static let historyLimit = 12
+
+    /// The recent conversation as the model sees it. Sentences Milo has said in more than one reply are
+    /// left out: a small model copies its own habits, so a line repeated twice soon ends every reply.
+    static func promptHistory(_ messages: [ChatMessage]) -> [PromptMessage] {
+        let recent = messages.filter { $0.state == .complete || $0.state == .stopped }.suffix(historyLimit)
+        func key(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
+        func sentences(_ t: String) -> [String] { SpokenText.sentences(in: t, from: 0, final: true).0 }
+        var seen: [String: Int] = [:]
+        for m in recent where m.role == .assistant {
+            for k in Set(sentences(m.text).map(key)) where k.count >= 3 { seen[k, default: 0] += 1 }
+        }
+        var out: [PromptMessage] = []
+        for m in recent {
+            guard m.role == .assistant else { out.append(PromptMessage(role: .user, text: m.text)); continue }
+            // Repeated sentences are cut out of the reply as written, so line breaks (a list, a table, a matrix) survive.
+            var copy = m
+            for s in sentences(m.text) where seen[key(s), default: 0] >= 2 {
+                copy.text = copy.text.replacingOccurrences(of: s, with: "")
+            }
+            copy.text = copy.text.replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)
+                .replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
+            let text = historyText(copy).trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty || MemoryPrompts.isDontKnow(text) {
+                if out.last?.role == .user { out.removeLast() }   // drop the whole exchange, keeping user/assistant turns alternating
+            } else if out.last?.role == .assistant {
+                out[out.count - 1].text += "\n" + text   // two in a row (a reply, then a note): one turn for the model
+            } else {
+                out.append(PromptMessage(role: .assistant, text: text))
+            }
+        }
+        return out
+    }
+
+    /// Removes a card note the model wrote itself by copying the ones it sees in its history.
+    static func tidied(_ reply: String) -> String {
+        reply.replacingOccurrences(of: #"\s*\[(Reminder|Calendar event|Message draft|Memory) \x{201C}[^\]]*\]"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// What the model sees for a past message. Action cards are spelled out with their outcome, so the model

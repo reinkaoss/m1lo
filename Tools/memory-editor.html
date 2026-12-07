@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nothing on this page can reach the internet: no scripts, styles, fonts or requests from anywhere else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Milo memory editor</title>
+<style>
+:root {
+  /* After the "dark modern technology" reference: deep navy, glowing cyan nodes, thin teal lines. */
+  color-scheme: dark;
+  --bg: #02090f; --bg2: #04151d; --panel: rgba(5, 20, 28, 0.88); --ink: #dff8ff; --muted: #7fa3ad; --line: rgba(64, 214, 224, 0.22); --soft: rgba(46, 230, 255, 0.08);
+  --accent: #2ee6ff; --danger: #ff6b7a; --ok: #39f5b0; --warn: #ffc857;
+  --fact: #2ee6ff; --preference: #7aa8ff; --person: #39f5b0; --goal: #ffd166; --other: #5f8794;
+  --hub-doc: #19c9d6; --hub-chat: #9b8cff; --hub-you: #ff9a5c; --you: #e9fdff;
+  --link: rgba(70, 225, 235, 0.38); --related: rgba(70, 225, 235, 0.13);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: radial-gradient(ellipse at 45% 40%, var(--bg2) 0%, var(--bg) 70%) fixed; color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); backdrop-filter: blur(8px); position: relative; z-index: 2; }
+header h1 { letter-spacing: .02em; text-shadow: 0 0 12px rgba(46, 230, 255, .45); }
+header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 650; }
+header .spacer { flex: 1; }
+button, .button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled), .button:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #02131a; font-weight: 600; box-shadow: 0 0 14px rgba(46, 230, 255, .45); }
+button:hover:not(:disabled), .button:hover { box-shadow: 0 0 10px rgba(46, 230, 255, .25); }
+button.danger { color: var(--danger); }
+input[type=search], input[type=text], textarea, select { font: inherit; color: var(--ink); background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+input[type=search] { width: 200px; }
+textarea { width: 100%; min-height: 84px; resize: vertical; }
+select, input[type=text] { width: 100%; }
+#stats { color: var(--muted); font-size: 13px; }
+main { flex: 1; display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+#graphWrap { position: relative; min-width: 0; min-height: 0; }
+svg#graph { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; touch-action: none; }
+svg#graph.panning { cursor: grabbing; }
+#legend { position: absolute; left: 12px; bottom: 12px; background: var(--panel); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: calc(100% - 24px); }
+#legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; background: var(--c); vertical-align: 0; box-shadow: 0 0 6px var(--c); }
+#hint { position: absolute; right: 12px; top: 10px; text-align: right; max-width: 60%; font-size: 12px; color: var(--muted); }
+aside { border-left: 1px solid var(--line); background: var(--panel); backdrop-filter: blur(8px); overflow-y: auto; padding: 16px; }
+aside h2 { font-size: 15px; margin: 0 0 4px; }
+aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 18px 0 6px; font-weight: 600; }
+aside p { margin: 6px 0; }
+.muted { color: var(--muted); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+label.field { display: block; margin-top: 12px; font-size: 12px; color: var(--muted); }
+label.field > * { margin-top: 4px; }
+ul.items { list-style: none; padding: 0; margin: 0; }
+ul.items li { padding: 7px 8px; border-radius: 8px; cursor: pointer; display: flex; gap: 8px; align-items: flex-start; }
+ul.items li:hover { background: var(--soft); }
+ul.items li .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: var(--c); box-shadow: 0 0 6px var(--c); }
+.warn { color: var(--warn); font-size: 12px; }
+.badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; }
+.notice { background: var(--soft); border-radius: 10px; padding: 10px 12px; margin-top: 12px; font-size: 13px; }
+#empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+#empty .card { max-width: 520px; background: var(--panel); backdrop-filter: blur(8px); box-shadow: 0 0 40px rgba(46, 230, 255, .08); border: 2px dashed var(--line); border-radius: 16px; padding: 28px; text-align: center; }
+#empty.drag .card { border-color: var(--accent); }
+#empty ol { text-align: left; color: var(--muted); }
+.node text { font-size: 11px; fill: var(--ink); opacity: .82; pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.node:hover text, .node.selected text { opacity: 1; }
+.node .core { transition: r .15s; }
+.node:hover .core { r: 9; }
+.node.hub text { font-weight: 650; font-size: 12px; }
+.node { cursor: pointer; }
+.node.dim { opacity: .18; }
+.node.selected .core { stroke: #fff; stroke-width: 2.5px; }
+.node.target circle { stroke: var(--accent); stroke-width: 4px; stroke-dasharray: 4 3; }
+line.link { stroke: var(--link); stroke-width: 1px; }
+line.related { stroke: var(--related); stroke-width: .8px; }
+.dust { fill: var(--accent); pointer-events: none; }
+line.link.dim { opacity: .2; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--accent); color: #02131a; box-shadow: 0 0 18px rgba(46, 230, 255, .5); padding: 8px 14px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+@media (max-width: 860px) {
+  main { grid-template-columns: 1fr; grid-template-rows: 55vh auto; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  input[type=search] { width: 100%; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Milo memory editor</h1>
+  <label class="button" for="fileInput">Open…</label>
+  <input id="fileInput" type="file" accept=".json,application/json" hidden>
+  <button id="saveBtn" class="primary" disabled>Save file</button>
+  <button id="undoBtn" disabled title="Undo (⌘Z)">Undo</button>
+  <button id="addBtn" disabled>Add memory</button>
+  <input id="search" type="search" placeholder="Search memories" disabled>
+  <span class="spacer"></span>
+  <span id="stats"></span>
+</header>
+<main>
+  <div id="graphWrap">
+    <svg id="graph" aria-label="Memory map"></svg>
+    <div id="legend" hidden></div>
+    <div id="hint" hidden>Drag a memory onto a source to move it there · scroll to zoom · drag the background to pan</div>
+    <div id="empty">
+      <div class="card">
+        <h2 style="margin-top:0">Open your Milo memories</h2>
+        <p class="muted">Drop the file here, or use <b>Open…</b>. Everything stays on this computer: this page can't connect to the internet.</p>
+        <ol>
+          <li>On the iPhone: Settings → Memories → ⋯ → <b>Export for editing</b>. AirDrop the file to this Mac.</li>
+          <li>Edit here: rewrite, delete, add or merge memories, move them between sources, mark documents as about you.</li>
+          <li><b>Save file</b>, send it back, then Settings → Memories → ⋯ → <b>Import edited file</b>. Milo shows every change before applying it.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+  <aside id="panel"><p class="muted">No file open yet.</p></aside>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+// ---------- State ----------
+const CATEGORIES = { fact: "About you", preference: "Likes and dislikes", person: "People", goal: "Goals", other: "Other" };
+let data = null;          // the file, as edited
+let fileName = "";
+let history = [];         // undo snapshots
+let dirty = false;
+let selected = null;      // { type: "memory"|"hub"|"you", id }
+let mergeFrom = null;     // memory id waiting for a second one to merge with
+let query = "";
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== undefined && v !== null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+};
+const svgEl = (tag, attrs = {}) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200); }
+function newId() {
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`.toUpperCase();
+}
+
+// ---------- Sources ----------
+// A memory's source becomes a hub in the map: each document, "Chats" and "Added by you".
+const HUB_CHAT = "hub:chat", HUB_YOU = "hub:you", HUB_LOST = "hub:lostdoc";
+function hubOf(m) {
+  if (m.source.kind === "document") return m.source.document && docById(m.source.document) ? "doc:" + m.source.document : HUB_LOST;
+  if (m.source.kind === "chat") return HUB_CHAT;
+  return HUB_YOU;
+}
+function docById(id) { return data.documents.find((d) => d.id === id); }
+function hubs() {
+  const list = [];
+  for (const d of data.documents) list.push({ id: "doc:" + d.id, label: d.title, kind: "doc", doc: d });
+  list.push({ id: HUB_CHAT, label: "Learned in chats", kind: "chat" });
+  list.push({ id: HUB_YOU, label: "Added by you", kind: "you" });
+  if (data.memories.some((m) => hubOf(m) === HUB_LOST)) list.push({ id: HUB_LOST, label: "A document no longer in Milo", kind: "lost" });
+  return list;
+}
+function setSource(m, hubId) {
+  if (hubId === HUB_CHAT) m.source = { kind: "chat", message: m.source.kind === "chat" ? m.source.message : undefined };
+  else if (hubId === HUB_YOU) m.source = { kind: "you" };
+  else if (hubId.startsWith("doc:")) m.source = { kind: "document", document: hubId.slice(4) };
+  if (m.source.message === undefined) delete m.source.message;
+}
+function hubLabel(id) { const h = hubs().find((x) => x.id === id); return h ? h.label : "?"; }
+
+// ---------- Checks (the same rules Milo uses) ----------
+const bare = (t) => t.replace(/^the user('s|’s)?\s+/i, "");
+const words = (t) => new Set(t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((w) => w.length > 2 && !["the", "user", "user's", "and", "has", "are", "with", "for", "from"].includes(w)));
+function topic(t) {
+  const s = t.toLowerCase().replace(/’/g, "'");
+  if (/^the user (currently )?(lives|is living|resides|is based) in\b/.test(s)) return "where you live";
+  if (/^the user's (full )?name is\b|^the user is called\b/.test(s)) return "your name";
+  if (/^the user is [\d.,]+ ?(m|cm|metres|meters|feet|ft)\b|^the user's height\b|\btall\b/.test(s)) return "your height";
+  if (/^the user is \d+( years old)?\.?$|^the user's age\b/.test(s)) return "your age";
+  if (/^the user (currently )?works as\b|^the user's job\b/.test(s)) return "your job";
+  return null;
+}
+function warningsFor(m) {
+  const out = [];
+  const t = m.text.trim();
+  if (!t) out.push("Empty: it will be skipped.");
+  if (t.length > 300) out.push(`Too long (${t.length} characters): Milo keeps the first 300.`);
+  if (/\b(me|is referring|is asking|asked|has shown|showed|mentioned|is talking)\b/i.test(t)) out.push("Reads like a note about a chat, not a fact about you.");
+  if (!/[A-Z0-9]/.test(t.slice(8)) && /\b(them|they|it|this|that|the (team|club|company|place|person|thing|book))\b/i.test(t)) out.push("Vague: it doesn't say who or what it means.");
+  if (t && !/^the user\b/i.test(t)) out.push("Milo reads facts best written as “The user …”.");
+  if (m.source.kind === "document" && docById(m.source.document)?.aboutYou === false) out.push(`Read from “${docById(m.source.document).title}”, which is marked as not about you.`);
+  const tp = topic(t);
+  const w = words(t);
+  for (const o of data.memories) {
+    if (o === m) continue;
+    if (tp && topic(o.text) === tp) out.push(`Also about ${tp}: “${o.text}”. Milo will keep both unless you remove one.`);
+    const ow = words(o.text);
+    const shared = [...w].filter((x) => ow.has(x)).length;
+    if (w.size && ow.size && shared / Math.max(w.size, ow.size) >= 0.8) out.push(`Very like “${o.text}”.`);
+  }
+  return out;
+}
+
+// ---------- Editing ----------
+function snapshot() { history.push(JSON.stringify(data)); if (history.length > 200) history.shift(); $("undoBtn").disabled = false; }
+function changed() { dirty = true; render(); }
+function undo() {
+  if (!history.length) return;
+  data = JSON.parse(history.pop());
+  $("undoBtn").disabled = !history.length;
+  if (selected?.type === "memory" && !memById(selected.id)) selected = null;
+  dirty = true; rebuildGraph(true); render();
+}
+function memById(id) { return data.memories.find((m) => m.id === id); }
+function addMemory() {
+  snapshot();
+  const now = new Date().toISOString();
+  const m = { id: "new-" + newId(), text: "The user ", category: "fact", source: { kind: "you" }, createdAt: now, updatedAt: now };
+  data.memories.push(m);
+  selected = { type: "memory", id: m.id };
+  rebuildGraph(false); changed();
+  setTimeout(() => { const ta = $("memText"); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 0);
+}
+function deleteMemory(id) {
+  snapshot();
+  data.memories = data.memories.filter((m) => m.id !== id);
+  if (selected?.id === id) selected = null;
+  rebuildGraph(false); changed(); toast("Deleted. Undo with ⌘Z.");
+}
+function merge(keepId, dropId) {
+  const a = memById(keepId), b = memById(dropId);
+  if (!a || !b || a === b) return;
+  snapshot();
+  a.text = a.text.trim().replace(/[.\s]+$/, "") + "; " + bare(b.text.trim()).replace(/^./, (c) => c.toLowerCase());
+  if (!/[.!?]$/.test(a.text)) a.text += ".";
+  data.memories = data.memories.filter((m) => m !== b);
+  mergeFrom = null;
+  selected = { type: "memory", id: a.id };
+  rebuildGraph(false); changed(); toast("Merged. Tidy the wording if you like.");
+}
+
+// ---------- Files ----------
+function load(text, name) {
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { return toast("That file isn't JSON."); }
+  if (parsed.format !== "milo-memories") return toast("That isn't a Milo memories file.");
+  if (parsed.version > 1) return toast("That file is from a newer Milo; update this page.");
+  parsed.memories = Array.isArray(parsed.memories) ? parsed.memories : [];
+  parsed.documents = Array.isArray(parsed.documents) ? parsed.documents : [];
+  for (const m of parsed.memories) { m.source = m.source || { kind: "you" }; m.category = CATEGORIES[m.category] ? m.category : "other"; m.text = String(m.text ?? ""); }
+  data = parsed; fileName = name; history = []; dirty = false; selected = null; mergeFrom = null;
+  $("undoBtn").disabled = true;
+  for (const id of ["saveBtn", "addBtn", "search"]) $(id).disabled = false;
+  $("empty").hidden = true; $("legend").hidden = false; $("hint").hidden = false;
+  rebuildGraph(true); render();
+  toast(`Opened ${data.memories.length} memories.`);
+}
+function save() {
+  const out = structuredClone(data);
+  const now = new Date().toISOString();
+  for (const m of out.memories) { m.text = m.text.replace(/\s+/g, " ").trim(); m.updatedAt = m.updatedAt || now; }
+  out.memories = out.memories.filter((m) => m.text);
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+  const d = new Date();
+  const stamp = `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+  const a = el("a", { href: URL.createObjectURL(blob), download: `Milo memories edited ${stamp}.json` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  dirty = false; render();
+  toast("Saved to your Downloads. Import it in Milo, then delete both files.");
+}
+$("fileInput").addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) load(await f.text(), f.name); e.target.value = ""; });
+for (const t of [document.body]) {
+  t.addEventListener("dragover", (e) => { e.preventDefault(); $("empty").classList.add("drag"); });
+  t.addEventListener("dragleave", () => $("empty").classList.remove("drag"));
+  t.addEventListener("drop", async (e) => {
+    e.preventDefault(); $("empty").classList.remove("drag");
+    const f = e.dataTransfer.files[0];
+    if (!f) return;
+    if (dirty && !confirm("Open another file? Your unsaved changes here will be lost.")) return;
+    load(await f.text(), f.name);
+  });
+}
+$("saveBtn").onclick = save;
+$("undoBtn").onclick = undo;
+$("addBtn").onclick = addMemory;
+$("search").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
+window.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !["TEXTAREA", "INPUT"].includes(document.activeElement.tagName)) { e.preventDefault(); undo(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && data) { e.preventDefault(); save(); }
+  if (e.key === "Escape") { mergeFrom = null; selected = null; render(); }
+});
+window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+// ---------- The map ----------
+const svg = $("graph");
+let view = { x: -500, y: -380, w: 1000, h: 760 };
+let nodes = [], links = [], nodeById = new Map();
+const R = { you: 22, hub: 15, mem: 7 };
+
+let dust = [], related = [];
+function defs() {
+  const d = svgEl("defs");
+  const f = svgEl("filter", { id: "glow", x: "-100%", y: "-100%", width: "300%", height: "300%" });
+  f.append(svgEl("feGaussianBlur", { stdDeviation: 6 }));
+  d.append(f);
+  return d;
+}
+function makeDust() {
+  dust = [];
+  const xs = nodes.map((n) => n.x), ys = nodes.map((n) => n.y);
+  const minX = Math.min(...xs) - 400, maxX = Math.max(...xs) + 400, minY = Math.min(...ys) - 300, maxY = Math.max(...ys) + 300;
+  for (let i = 0; i < 220; i++) dust.push({ x: minX + Math.random() * (maxX - minX), y: minY + Math.random() * (maxY - minY), r: Math.random() * 1.6 + .3, o: Math.random() * .25 + .04 });
+}
+function findRelated() {
+  related = [];
+  const ms = data.memories.map((m) => [m.id, words(m.text)]);
+  for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+    const [a, wa] = ms[i], [b, wb] = ms[j];
+    const shared = [...wa].filter((w) => wb.has(w) && w.length > 3).length;
+    if (shared >= 1 && shared / Math.min(wa.size, wb.size) >= 0.34) related.push([a, b]);
+  }
+}
+
+function rebuildGraph(fresh) {
+  const old = nodeById;
+  nodes = []; links = []; nodeById = new Map();
+  const add = (n) => { const o = old.get(n.id); if (o && !fresh) { n.x = o.x; n.y = o.y; } nodes.push(n); nodeById.set(n.id, n); return n; };
+  add({ id: "you", type: "you", label: "You", x: 0, y: 0, fixed: true });
+  const hs = hubs();
+  hs.forEach((h, i) => {
+    const a = (i / hs.length) * Math.PI * 2 - Math.PI / 2;
+    add({ id: h.id, type: "hub", hub: h, label: h.label, x: Math.cos(a) * 210, y: Math.sin(a) * 210 });
+    links.push({ a: "you", b: h.id, len: 200 });
+  });
+  for (const m of data.memories) {
+    const h = nodeById.get(hubOf(m));
+    const n = add({ id: m.id, type: "mem", mem: m, label: m.text, x: (h?.x ?? 0) + (Math.random() - .5) * 80, y: (h?.y ?? 0) + (Math.random() - .5) * 80 });
+    links.push({ a: n.id, b: hubOf(m), len: 95 });
+  }
+  findRelated();
+  simulate(fresh ? 400 : 120);
+  if (fresh || !dust.length) { fit(); makeDust(); }
+  draw();
+}
+function simulate(steps) {
+  for (let s = 0; s < steps; s++) {
+    const cool = 1 - s / steps;
+    for (const n of nodes) { n.vx = 0; n.vy = 0; }
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01;
+      const strength = (a.type === "mem" && b.type === "mem" ? 1500 : 6000) / d2;
+      const d = Math.sqrt(d2); dx /= d; dy /= d;
+      a.vx += dx * strength; a.vy += dy * strength; b.vx -= dx * strength; b.vy -= dy * strength;
+    }
+    for (const l of links) {
+      const a = nodeById.get(l.a), b = nodeById.get(l.b); if (!a || !b) continue;
+      let dx = b.x - a.x, dy = b.y - a.y; const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const f = (d - l.len) * 0.06; dx /= d; dy /= d;
+      a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f;
+    }
+    for (const n of nodes) {
+      if (n.fixed || n.dragging) continue;
+      const step = Math.min(12, Math.hypot(n.vx, n.vy)) * cool;
+      const len = Math.hypot(n.vx, n.vy) || 1;
+      n.x += (n.vx / len) * step; n.y += (n.vy / len) * step;
+    }
+  }
+}
+function fit() {
+  if (!nodes.length) return;
+  const xs = nodes.map((n) => n.x), ys = nodes.map((n) => n.y);
+  const pad = 90, minX = Math.min(...xs) - pad, maxX = Math.max(...xs) + pad, minY = Math.min(...ys) - pad, maxY = Math.max(...ys) + pad;
+  const box = svg.getBoundingClientRect(), ratio = box.width / Math.max(box.height, 1);
+  let w = maxX - minX, h = maxY - minY;
+  if (w / h < ratio) w = h * ratio; else h = w / ratio;
+  view = { x: (minX + maxX) / 2 - w / 2, y: (minY + maxY) / 2 - h / 2, w, h };
+}
+function colourOf(n) {
+  if (n.type === "you") return css("--you");
+  if (n.type === "hub") return css({ doc: "--hub-doc", chat: "--hub-chat", you: "--hub-you", lost: "--other" }[n.hub.kind]);
+  return css("--" + n.mem.category);
+}
+function short(t, n = 34) { const s = bare(t); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
+function matches(n) { return !query || (n.type === "mem" && n.mem.text.toLowerCase().includes(query)) || (n.type === "hub" && n.label.toLowerCase().includes(query)); }
+
+function draw() {
+  // Keep the visible area the same shape as the panel, so a click lands where the dot is drawn.
+  const box = svg.getBoundingClientRect();
+  if (box.width > 0 && box.height > 0) {
+    const h = view.w * box.height / box.width;
+    view.y += (view.h - h) / 2; view.h = h;
+  }
+  svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+  svg.replaceChildren(defs());
+  // Faint drifting particles behind the network, fixed in place so the map doesn't shimmer while you work.
+  for (const d of dust) svg.append(svgEl("circle", { class: "dust", cx: d.x, cy: d.y, r: d.r, opacity: d.o }));
+  const showLabels = nodes.length < 90 || view.w < 900;
+  // Memories that share telling words are drawn faintly joined: a hint of what belongs together.
+  for (const [a, b] of related) {
+    const na = nodeById.get(a), nb = nodeById.get(b); if (!na || !nb) continue;
+    svg.append(svgEl("line", { x1: na.x, y1: na.y, x2: nb.x, y2: nb.y, class: "link related" + (query && !(matches(na) || matches(nb)) ? " dim" : "") }));
+  }
+  for (const l of links) {
+    const a = nodeById.get(l.a), b = nodeById.get(l.b); if (!a || !b) continue;
+    const line = svgEl("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: "link" + (query && !(matches(a) || matches(b)) ? " dim" : "") });
+    svg.append(line);
+  }
+  for (const n of nodes) {
+    const g = svgEl("g", { class: `node ${n.type === "hub" ? "hub" : ""} ${selected?.id === n.id ? "selected" : ""} ${query && !matches(n) && n.type !== "you" ? "dim" : ""} ${n.dropTarget ? "target" : ""}`, transform: `translate(${n.x},${n.y})` });
+    const c = colourOf(n);
+    const r = R[n.type === "you" ? "you" : n.type === "hub" ? "hub" : "mem"];
+    g.append(svgEl("circle", { r: r * 2.4, fill: c, opacity: n.type === "mem" ? .16 : .22, filter: "url(#glow)" }));   // halo
+    if (n.type === "hub" && n.hub.kind === "doc") {
+      const about = n.hub.doc.aboutYou;
+      g.append(svgEl("circle", { class: "core", r, fill: about === true ? c : "var(--bg)", stroke: c, "stroke-width": 2, "stroke-dasharray": about === false ? "4 3" : "none" }));
+    } else if (n.type === "hub") {
+      g.append(svgEl("circle", { class: "core", r, fill: "var(--bg)", stroke: c, "stroke-width": 2 }));
+      g.append(svgEl("circle", { r: r * 0.45, fill: c }));
+    } else {
+      g.append(svgEl("circle", { class: "core", r, fill: c }));
+      g.append(svgEl("circle", { r: r * 0.38, fill: "#ffffff", opacity: .85 }));   // bright centre, like a lit node
+    }
+    if (n.type === "mem") g.prepend(svgEl("circle", { r: 15, fill: "transparent" }));   // an easier target than the dot
+    if (n.type === "mem" && warningsFor(n.mem).length) g.append(svgEl("circle", { r: 3, cx: 6, cy: -6, fill: css("--warn") }));
+    if (n.type !== "mem" || showLabels || selected?.id === n.id) {
+      const t = svgEl("text", { x: n.type === "mem" ? 11 : 0, y: n.type === "mem" ? 4 : (n.type === "you" ? 38 : 31), "text-anchor": n.type === "mem" ? "start" : "middle" });
+      t.textContent = n.type === "mem" ? short(n.label) : (n.label.length > 32 ? n.label.slice(0, 31) + "…" : n.label);
+      g.append(t);
+    }
+    const title = svgEl("title"); title.textContent = n.type === "mem" ? n.mem.text : n.label; g.append(title);
+    g.addEventListener("pointerdown", (e) => startDrag(e, n));
+    svg.append(g);
+  }
+}
+
+// Dragging nodes, panning and zooming
+let drag = null;
+function toWorld(e) { const b = svg.getBoundingClientRect(); return { x: view.x + (e.clientX - b.left) / b.width * view.w, y: view.y + (e.clientY - b.top) / b.height * view.h }; }
+function startDrag(e, n) {
+  e.stopPropagation(); svg.setPointerCapture(e.pointerId);
+  drag = { node: n, start: toWorld(e), moved: false, ox: n.x, oy: n.y };
+}
+svg.addEventListener("pointerdown", (e) => { if (!data) return; svg.setPointerCapture(e.pointerId); drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false }; svg.classList.add("panning"); });
+svg.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  if (drag.pan) {
+    const b = svg.getBoundingClientRect();
+    view.x = drag.vx - (e.clientX - drag.sx) / b.width * view.w; view.y = drag.vy - (e.clientY - drag.sy) / b.height * view.h;
+    drag.moved = drag.moved || Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 3;
+    return draw();
+  }
+  const p = toWorld(e), n = drag.node;
+  if (Math.hypot(p.x - drag.start.x, p.y - drag.start.y) > 3) drag.moved = true;
+  if (!drag.moved || n.type === "you") return;
+  n.x = drag.ox + p.x - drag.start.x; n.y = drag.oy + p.y - drag.start.y; n.dragging = true;
+  for (const h of nodes) h.dropTarget = n.type === "mem" && h.type === "hub" && h.hub.kind !== "lost" && Math.hypot(h.x - n.x, h.y - n.y) < R.hub + 14 && h.id !== hubOf(n.mem);
+  draw();
+});
+svg.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const d = drag; drag = null; svg.classList.remove("panning");
+  if (d.pan) { if (!d.moved) { selected = null; mergeFrom = null; render(); } return; }
+  const n = d.node; n.dragging = false;
+  const target = nodes.find((h) => h.dropTarget);
+  for (const h of nodes) h.dropTarget = false;
+  if (!d.moved) return click(n);
+  if (target && n.type === "mem") {
+    snapshot(); setSource(n.mem, target.id);
+    selected = { type: "memory", id: n.mem.id };
+    rebuildGraph(false); changed(); toast(`Moved to “${target.label}”.`);
+  } else draw();
+});
+svg.addEventListener("wheel", (e) => {
+  if (!data) return; e.preventDefault();
+  const p = toWorld(e), k = Math.exp(e.deltaY * 0.0015);
+  const w = Math.min(6000, Math.max(160, view.w * k)), h = w * view.h / view.w;
+  view = { x: p.x - (p.x - view.x) * w / view.w, y: p.y - (p.y - view.y) * h / view.h, w, h };
+  draw();
+}, { passive: false });
+window.addEventListener("resize", () => { if (data) { fit(); draw(); } });
+function click(n) {
+  if (n.type === "mem" && mergeFrom && mergeFrom !== n.id) return merge(mergeFrom, n.id);
+  selected = n.type === "mem" ? { type: "memory", id: n.id } : n.type === "hub" ? { type: "hub", id: n.id } : { type: "you", id: "you" };
+  render();
+}
+
+// ---------- Side panel ----------
+function render() {
+  if (!data) return;
+  const counts = { you: 0, chat: 0, document: 0 };
+  for (const m of data.memories) counts[m.source.kind === "document" ? "document" : m.source.kind === "chat" ? "chat" : "you"]++;
+  const issues = data.memories.filter((m) => warningsFor(m).length).length;
+  $("stats").textContent = `${data.memories.length} memories · ${issues} to check${dirty ? " · unsaved changes" : ""}`;
+  $("legend").replaceChildren(...Object.entries(CATEGORIES).map(([k, v]) => el("span", { style: `--c: var(--${k})` }, v)),
+    el("span", { style: "--c: var(--hub-doc)" }, "Document (filled: about you)"), el("span", { style: "--c: var(--hub-chat)" }, "Chats"), el("span", { style: "--c: var(--hub-you)" }, "Added by you"));
+  const p = $("panel");
+  p.replaceChildren(...(selected?.type === "memory" && memById(selected.id) ? memoryPanel(memById(selected.id))
+    : selected?.type === "hub" && hubs().some((h) => h.id === selected.id) ? hubPanel(hubs().find((h) => h.id === selected.id))
+    : overview()));
+  draw();
+}
+function item(m) {
+  const w = warningsFor(m);
+  return el("li", { onclick: () => { selected = { type: "memory", id: m.id }; render(); } },
+    el("span", { class: "dot", style: `--c: var(--${m.category})` }),
+    el("span", {}, m.text || el("i", { class: "muted" }, "(empty)"), w.length ? el("div", { class: "warn" }, `⚠ ${w[0]}`) : null));
+}
+function overview() {
+  const shown = data.memories.filter((m) => !query || m.text.toLowerCase().includes(query));
+  const groups = hubs().map((h) => [h, shown.filter((m) => hubOf(m) === h.id)]).filter(([, ms]) => ms.length);
+  const flagged = shown.filter((m) => warningsFor(m).length);
+  return [
+    el("h2", {}, query ? `Matching “${query}”` : "All memories"),
+    el("p", { class: "muted" }, "Click a memory or a source on the map to edit it. Every memory is in Milo's mind for every message, so a wrong one here shows up everywhere."),
+    flagged.length && !query ? el("div", { class: "notice" }, el("b", {}, `${flagged.length} worth a look`), el("ul", { class: "items" }, flagged.map(item))) : null,
+    ...groups.flatMap(([h, ms]) => [el("h3", {}, `${h.label} (${ms.length})`), el("ul", { class: "items" }, ms.map(item))]),
+    shown.length ? null : el("p", { class: "muted" }, "No memories match."),
+  ];
+}
+function memoryPanel(m) {
+  const w = warningsFor(m);
+  const sourceSelect = el("select", { onchange: (e) => { snapshot(); setSource(m, e.target.value); rebuildGraph(false); changed(); } },
+    hubs().filter((h) => h.kind !== "lost" || hubOf(m) === HUB_LOST).map((h) => el("option", { value: h.id, ...(hubOf(m) === h.id ? { selected: "" } : {}) }, h.kind === "doc" ? `Document: ${h.label}` : h.label)));
+  const catSelect = el("select", { onchange: (e) => { snapshot(); m.category = e.target.value; changed(); } },
+    Object.entries(CATEGORIES).map(([k, v]) => el("option", { value: k, ...(m.category === k ? { selected: "" } : {}) }, v)));
+  let typing = false;
+  const text = el("textarea", { id: "memText", maxlength: 400,
+    oninput: (e) => { if (!typing) { snapshot(); typing = true; } m.text = e.target.value; dirty = true; nodeById.get(m.id).label = m.text; $("stats").textContent = "Editing…"; draw(); },
+    onblur: () => { typing = false; render(); } });
+  text.value = m.text;
+  const others = data.memories.filter((o) => o !== m);
+  return [
+    el("h2", {}, "Memory", m.id.startsWith("new-") ? el("span", { class: "badge" }, "new") : null),
+    el("p", { class: "muted" }, m.createdAt ? `Saved ${new Date(m.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : ""),
+    el("label", { class: "field" }, "What Milo knows", text, el("div", { class: "muted", style: "font-size:12px" }, `${m.text.length}/300 · write it as “The user …”`)),
+    w.length ? el("div", { class: "notice" }, w.map((x) => el("div", { class: "warn" }, "⚠ " + x))) : null,
+    el("label", { class: "field" }, "Kind", catSelect),
+    el("label", { class: "field" }, "Where it came from", sourceSelect),
+    m.source.kind === "chat" ? el("p", { class: "muted", style: "font-size:12px" }, "Learned from something you said in a chat.") : null,
+    el("div", { class: "row" },
+      el("button", { class: "danger", onclick: () => deleteMemory(m.id) }, "Delete"),
+      el("button", { onclick: () => { mergeFrom = m.id; toast("Now click the memory to merge into this one."); render(); } }, mergeFrom === m.id ? "Click another memory…" : "Merge with…"),
+      el("button", { onclick: () => { selected = null; mergeFrom = null; render(); } }, "Done")),
+    others.length ? el("label", { class: "field" }, "Or merge with",
+      el("select", { onchange: (e) => e.target.value && merge(m.id, e.target.value) }, el("option", { value: "" }, "Choose a memory…"),
+        others.map((o) => el("option", { value: o.id }, short(o.text, 60))))) : null,
+  ];
+}
+function hubPanel(h) {
+  const ms = data.memories.filter((m) => hubOf(m) === h.id);
+  const out = [el("h2", {}, h.label), el("p", { class: "muted" }, `${ms.length} memor${ms.length === 1 ? "y" : "ies"} from here.`)];
+  if (h.kind === "doc") {
+    const d = h.doc;
+    const title = el("input", { type: "text", value: d.title, onchange: (e) => { const t = e.target.value.trim(); if (t && t !== d.title) { snapshot(); d.title = t; rebuildGraph(false); changed(); } } });
+    const about = el("select", { onchange: (e) => { snapshot(); d.aboutYou = e.target.value === "yes" ? true : e.target.value === "no" ? false : null; changed(); } },
+      el("option", { value: "yes", ...(d.aboutYou === true ? { selected: "" } : {}) }, "Yes: it's about me (questions about me can use it)"),
+      el("option", { value: "no", ...(d.aboutYou === false ? { selected: "" } : {}) }, "No: it's not about me (a book, an article)"),
+      el("option", { value: "unknown", ...(d.aboutYou == null ? { selected: "" } : {}) }, "Read it again for facts about me"));
+    out.push(el("p", { class: "muted" }, `${d.kind.toUpperCase()} · ${d.pages} page${d.pages === 1 ? "" : "s"}`),
+      el("label", { class: "field" }, "Title", title),
+      el("label", { class: "field" }, "Is this document about you?", about),
+      d.aboutYou === false && ms.length ? el("div", { class: "notice warn" }, "Marked as not about you, but facts about you came from it. Check them below.") : null);
+  } else if (h.kind === "chat") out.push(el("p", { class: "muted" }, "Things Milo picked out of what you said in chats."));
+  else if (h.kind === "you") out.push(el("p", { class: "muted" }, "Things you typed into Milo or added here. Drag any memory onto this to say you've checked it."));
+  else out.push(el("p", { class: "muted" }, "These were read from a document that has since been removed from Milo."));
+  out.push(el("h3", {}, "Memories"), ms.length ? el("ul", { class: "items" }, ms.map(item)) : el("p", { class: "muted" }, "None."));
+  if (ms.length) out.push(el("div", { class: "row" }, el("button", { class: "danger", onclick: () => {
+    if (!confirm(`Delete all ${ms.length} memories from “${h.label}”?`)) return;
+    snapshot(); data.memories = data.memories.filter((m) => hubOf(m) !== h.id); selected = null; rebuildGraph(false); changed();
+  } }, `Delete all ${ms.length}`)));
+  return out;
+}
+</script>
+</body>
+</html>

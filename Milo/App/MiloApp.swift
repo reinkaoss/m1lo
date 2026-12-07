@@ -27,7 +27,11 @@ struct RootView: View {
             SwiftUI.Tab("Settings", systemImage: "gearshape", value: Tab.settings) { SettingsView(app: app) }
         }
         .task { await app.didLaunch() }
-        .onOpenURL { url in if url.scheme == "milo" { tab = .home } }   // from the widget
+        .onOpenURL { url in   // from the widget: straight into talk mode
+            guard url.scheme == "milo" else { return }
+            if url.host == "talk" { tab = .chat; app.talkRequested = true } else { tab = .home }
+        }
+        .onChange(of: app.talkRequested) { _, wanted in if wanted { tab = .chat } }
         .onChange(of: app.chat.pendingQuestion) { _, q in if q != nil { tab = .chat } }
         .sheet(item: Binding(get: { app.drafts.composing }, set: { if $0 == nil { app.drafts.composerFinished(sent: false) } })) { draft in
             ComposeSheet(draft: draft) { sent in app.drafts.composerFinished(sent: sent) }.ignoresSafeArea()
@@ -36,7 +40,7 @@ struct RootView: View {
         .onChange(of: app.profile.profile.name) { _, name in app.chat.personaName = name }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { app.didEnterBackground() }
-            if phase == .active { Task { await app.collectShared() } }
+            if phase == .active { Task { await app.didBecomeActive() } }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             app.didReceiveMemoryWarning()

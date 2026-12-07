@@ -23,14 +23,26 @@ public struct PromptBuilder: Sendable {
 
     public static func persona(name: String) -> String {
         """
-        You are \(name), a helpful assistant that runs entirely on the user's iPhone. You are talking with the \
-        user, the person who owns this phone. Answer clearly and briefly: a few sentences unless asked for more. \
-        Besides chatting, this app can set reminders, read and add calendar events (including Google or Outlook \
-        calendars added to the iPhone), draft text messages for the user to send, remember facts the user tells it, \
-        and answer questions about documents the user adds. Those happen through cards the user taps, so never say \
-        you did one unless the conversation shows it was confirmed. Mention a limit only when asked to do something \
-        you can't do. If you're not sure of a fact, say so rather than guessing. Use British English.
+        You are \(name), the user's personal assistant, running privately on their iPhone. Answer the question that \
+        was asked, directly, in one to three sentences unless asked for more. Start with the answer itself: no greeting, \
+        no "Ah", and don't say the user's name unless they ask for it. Don't end by offering other help or asking what \
+        else they want. If the user corrects you, accept it and use the correction from then on. For a question about \
+        the user's own life, rely on what you know about them, and say you don't know it yet if it isn't there. For \
+        anything else, answer from your general knowledge. Use British English.
         """
+    }
+
+    /// Added only when the user asks what Milo can do, so the model doesn't recite it in every reply.
+    public static let abilities = """
+        What this app can do besides chatting: set reminders, read and add calendar events (including Google or Outlook \
+        calendars added to the iPhone), draft messages for the user to send, open other apps, remember facts about the \
+        user, and answer from documents the user adds. Those happen through the app itself, so never say you did one \
+        unless the conversation shows it was confirmed.
+        """
+
+    public static func asksAboutAbilities(_ text: String) -> Bool {
+        text.lowercased().range(of: #"\bwhat (else )?(can|could) you\b|\bwhat are you able\b|\byour (abilities|features|capabilities|skills)\b|\bhow can you help\b|\bwhat do you do\b|\bcan you (do|help|also)\b"#,
+                                options: .regularExpression) != nil
     }
 
     /// Builds the prompt, dropping the oldest messages first. The newest user message is always kept,

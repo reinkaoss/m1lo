@@ -20,8 +20,15 @@ public struct GenerationOptions: Sendable, Hashable {
     public var maxTokens: Int
     public var temperature: Double
     public var stopSequences: [String]
-    public init(maxTokens: Int = 512, temperature: Double = 0.7, stopSequences: [String] = []) {
+    /// Sampling: how much of the probability mass and how many candidates are considered per token.
+    public var topP: Double
+    public var topK: Int
+    /// Discourages words already present. Too high and the model avoids repeating facts it was given.
+    public var presencePenalty: Double
+    public init(maxTokens: Int = 512, temperature: Double = 0.7, stopSequences: [String] = [],
+                topP: Double = 0.8, topK: Int = 20, presencePenalty: Double = 1.5) {
         self.maxTokens = maxTokens; self.temperature = temperature; self.stopSequences = stopSequences
+        self.topP = topP; self.topK = topK; self.presencePenalty = presencePenalty
     }
 }
 

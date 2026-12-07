@@ -1,5 +1,7 @@
 import CharacterEngine
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 import UIKit
 
 struct ChatView: View {
@@ -33,7 +35,7 @@ struct ChatView: View {
                 }
                 Composer(text: $draft, focused: $composerFocused, phase: chat.phase, canSend: chat.canSend,
                          send: { chat.send(draft); draft = "" }, stop: chat.stop,
-                         voice: app.voice)
+                         voice: app.voice, attach: { app.attach($0) }, attachImage: { app.attach(image: $0) })
             }
             .background(Color(red: 0.11, green: 0.12, blue: 0.17).ignoresSafeArea())
             .navigationTitle(chat.conversation?.title ?? "New conversation")
@@ -54,6 +56,12 @@ struct ChatView: View {
             }
             .sheet(isPresented: $showingConversations) { ConversationsView(chat: chat) }
             .fullScreenCover(isPresented: $talking) { TalkView(app: app) }
+            .task(id: app.talkRequested) {
+                // From the widget, Siri or the Action Button.
+                guard app.talkRequested else { return }
+                app.talkRequested = false
+                if app.voice.canListen { chat.stop(); talking = true }
+            }
             .task(id: chat.pendingQuestion) {
                 // From Siri ("Ask Milo") or the share sheet.
                 guard let q = chat.pendingQuestion else { return }
@@ -196,8 +204,7 @@ private struct MessageRow: View {
             if message.text.isEmpty && message.state == .streaming {
                 TypingDots()
             } else {
-                Text(message.text)
-                    .textSelection(.enabled)
+                if isUser { Text(message.text).textSelection(.enabled) } else { MarkdownText(text: message.text) }
             }
         }
         .padding(.horizontal, 14)
@@ -381,13 +388,29 @@ private struct Composer: View {
     let send: () -> Void
     let stop: () -> Void
     var voice: VoiceController? = nil
+    var attach: ([URL]) -> Void = { _ in }
+    var attachImage: (Data) -> Void = { _ in }
     @State private var holding = false
+    @State private var pickingFiles = false
+    @State private var pickingPhotos = false
+    @State private var photos: [PhotosPickerItem] = []
+
+    /// What Milo can read: PDFs, books, text, Markdown and pictures (read as text).
+    static let attachable: [UTType] = [.pdf, .epub, .plainText, .image] + ["md", "markdown"].compactMap { UTType(filenameExtension: $0) }
 
     private var busy: Bool { phase != .idle }
     private var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            Menu {
+                Button("Files", systemImage: "folder") { pickingFiles = true }
+                Button("Photos", systemImage: "photo.on.rectangle") { pickingPhotos = true }
+            } label: {
+                Image(systemName: "paperclip").font(.system(size: 20, weight: .medium)).frame(width: 34, height: 40)
+            }
+            .disabled(busy)
+            .accessibilityLabel("Add a document or picture")
             TextField(voice?.state == .listening ? "Listening…" : "Message Milo",
                       text: voice?.state == .listening ? .constant(voice?.transcript ?? "") : $text, axis: .vertical)
                 .lineLimit(1...6)
@@ -414,6 +437,19 @@ private struct Composer: View {
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(.bar)
+        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: Self.attachable, allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { attach(urls) }
+        }
+        .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 5, matching: .images)
+        .onChange(of: photos) { _, picked in
+            guard !picked.isEmpty else { return }
+            photos = []
+            Task {
+                for item in picked {
+                    if let data = try? await item.loadTransferable(type: Data.self) { attachImage(data) }
+                }
+            }
+        }
     }
 
     /// Hold to talk; release to send. With VoiceOver, double-tap starts and double-tap again sends.

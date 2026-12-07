@@ -92,7 +92,7 @@ final class ModelController {
                     try await library.installWaiting(folder) { p in Task { @MainActor in self.updateInstall(p) } }
                 }.value
                 refresh()
-                if activeID == nil { activate(model) }
+                activate(model)   // a model you just installed is the one you want to use
             } catch is CancellationError {
                 refresh()
             } catch {
@@ -102,6 +102,9 @@ final class ModelController {
             activity = .idle
         }
     }
+
+    /// For tests.
+    func waitForWork() async { await work?.value }
 
     private func updateInstall(_ p: Double) { if case .installing = activity { activity = .installing(p) } }
 
@@ -145,7 +148,7 @@ final class ModelController {
                                     : try await library.importFiles(urls, progress: progress)
                 }.value
                 refresh()
-                if activeID == nil { activate(model) }   // first model: use it straight away
+                activate(model)   // a model you just installed is the one you want to use
             } catch is CancellationError {
             } catch {
                 problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription

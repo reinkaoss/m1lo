@@ -82,7 +82,7 @@ struct TalkTests {
         await talk.start()
         rec.hear("remind me to stretch in 10 minutes"); rec.finish("Remind me to stretch in 10 minutes")
         try await settle()
-        #expect(speaker.spoken.last?.contains("Say yes or no") == true)
+        #expect(speaker.spoken.count == 1 && speaker.spoken.last?.hasPrefix("Stretch, today at") == true && speaker.spoken.last?.hasSuffix("Set it?") == true)
         #expect(talk.awaitingAnswer)
         speaker.drain()
         rec.hear("yes please"); rec.finish("Yes please")
@@ -190,5 +190,86 @@ struct KokoroLibraryTests {
     @Test func voiceNamesReadNicely() {
         #expect(KokoroLibrary.label("bf_emma") == "Emma (Kokoro), British English")
         #expect(KokoroLibrary.label("am_adam") == "Adam (Kokoro), American English")
+    }
+}
+
+// MARK: - Phase 16: a clean history, short spoken cards
+
+@MainActor
+struct CleanHistoryTests {
+    private func message(_ role: ChatMessage.Role, _ text: String, minutesAgo: Double = 0) -> ChatMessage {
+        ChatMessage(id: UUID(), conversationID: UUID(), seq: 0, role: role, text: text, state: .complete, errorText: nil,
+                    createdAt: Date.now.addingTimeInterval(-minutesAgo * 60), context: nil)
+    }
+
+    @Test func linesMiloKeepsRepeatingAreHiddenFromTheModel() {
+        let tic = "I feel happy and well looked after."
+        let history = ChatStore.promptHistory([
+            message(.user, "Hey"), message(.assistant, "Ah, yes! I'm Milo. I'm your little pixel-art friend. \(tic)"),
+            message(.user, "What's my name?"), message(.assistant, "Ah, yes! I'm Milo. I'm your little pixel-art friend. \(tic)"),
+            message(.user, "Tell me a joke"), message(.assistant, "Why don't scientists trust atoms? Because they make up everything! \(tic)"),
+            message(.user, "What's my name?"),
+        ])
+        let seen = history.map(\.text).joined(separator: "\n")
+        #expect(!seen.contains("well looked after"))
+        #expect(!seen.contains("pixel-art"))
+        #expect(seen.contains("scientists trust atoms"))
+        #expect(history.last?.text == "What's my name?")
+        // Turns still alternate, starting with the user.
+        #expect(history.map(\.role) == [.user, .assistant, .user])
+    }
+
+    @Test func onlyTheRecentMessagesAreShown() {
+        let many = (0..<40).flatMap { [message(.user, "Question number \($0)?"), message(.assistant, "Answer number \($0) is different.")] }
+        #expect(ChatStore.promptHistory(many).count == ChatStore.historyLimit)
+    }
+
+    @Test func aCardNoteTheModelCopiedIsRemoved() {
+        #expect(ChatStore.tidied("I'll add that!\n\n[Calendar event \u{201C}Book a meeting\u{201D}, Fri 1 Dec, 13:00 for 1 hour: confirmed by the user and saved.]\n\nAnything else?")
+                == "I'll add that!\n\nAnything else?")
+        #expect(ChatStore.tidied("See [1] for details.") == "See [1] for details.")
+    }
+
+    @Test func cardsAreSpokenAsOneShortQuestion() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Europe/London")!
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 10))!
+        let friday = cal.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 13))!
+        let card = ActionCard(kind: .calendarEvent, title: "Meeting", detail: "Fri 4 Dec, 13:00 for 1 hour \u{00B7} Work (iCloud)",
+                              payload: ActionCard.payload(EventDraft(title: "Meeting", start: friday)), primaryLabel: "Add to calendar")
+        #expect(SpokenText.question(for: card, now: now, calendar: cal) == "Meeting, Friday at 1 pm. Add it?")
+        #expect(SpokenText.when(cal.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 9, minute: 30))!, now: now, calendar: cal) == "tomorrow at 9:30 am")
+        #expect(SpokenText.when(cal.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 0))!, now: now, calendar: cal) == "Friday 18 December at 12 am")
+    }
+}
+
+@MainActor
+struct SourceQuestionTests {
+    func msg(_ role: ChatMessage.Role, _ text: String, _ ctx: MessageContext? = nil) -> ChatMessage {
+        ChatMessage(id: UUID(), conversationID: UUID(), seq: 0, role: role, text: text, state: .complete, createdAt: .now, context: ctx)
+    }
+
+    @Test func whereAnAnswerCameFrom() {
+        for q in ["Where did you get that information from?", "So you didn\u{2019}t read that in the lord of the rings book?", "How do you know that?", "source?"] {
+            #expect(SourceQuestion.asks(q), "\(q)")
+        }
+        for q in ["Where did you grow up?", "How tall is a hobbit", "Where do I live"] { #expect(!SourceQuestion.asks(q), "\(q)") }
+        let general = [msg(.user, "How tall is a hobbit"), msg(.assistant, "A hobbit is typically 10 feet tall.", MessageContext(memoryIDs: [UUID()]))]
+        #expect(SourceQuestion.answer("Where did you get that information from?", messages: general)?.reply.contains("general knowledge") == true)
+        let src = SourceRef(number: 1, documentID: UUID(), title: "Tolkien", page: 25, excerpt: "between two and four feet")
+        let fromBook = [msg(.user, "How tall is a hobbit"), msg(.assistant, "Two to four feet.", MessageContext(sources: [src]))]
+        #expect(SourceQuestion.answer("Where did you get that?", messages: fromBook)?.reply.contains("\u{201C}Tolkien\u{201D}, page 25") == true)
+        let personal = [msg(.user, "Where do I live?"), msg(.assistant, "London.", MessageContext(memoryIDs: [UUID()]))]
+        #expect(SourceQuestion.answer("How do you know that?", messages: personal)?.reply.contains("remember about you") == true)
+    }
+}
+
+@MainActor
+struct HistoryLayoutTests {
+    @Test func aMatrixKeepsItsRowsInTheHistory() {
+        let c = UUID()
+        func m(_ r: ChatMessage.Role, _ t: String) -> ChatMessage { ChatMessage(id: UUID(), conversationID: c, seq: 0, role: r, text: t, state: .complete, createdAt: .now) }
+        let matrix = "| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n| 7 | 8 | 9 |"
+        let h = ChatStore.promptHistory([m(.user, "Write a maths matrix"), m(.assistant, matrix), m(.user, "Not bad")])
+        #expect(h.map(\.text) == ["Write a maths matrix", matrix, "Not bad"])
     }
 }

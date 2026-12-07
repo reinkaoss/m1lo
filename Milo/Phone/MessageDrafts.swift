@@ -6,6 +6,8 @@ import SwiftUI
 struct MessageDraft: Codable, Equatable, Sendable, Identifiable {
     var to: String?
     var body: String
+    /// The recipient's number, found in Contacts when the draft is opened.
+    var number: String?
     var id: String { body }
 }
 
@@ -14,6 +16,8 @@ struct MessageDraft: Codable, Equatable, Sendable, Identifiable {
 final class MessageDrafts {
     /// The draft being shown in the compose sheet, if any.
     var composing: MessageDraft?
+    /// Looks the recipient up so Messages opens already addressed.
+    var contacts: (any ContactFinding)?
     private var finish: CheckedContinuation<ActionCard.Status, Never>?
 
     /// "Text Sam saying I'm running late" → recipient Sam, body "I'm running late".
@@ -59,7 +63,8 @@ final class MessageDrafts {
 
     /// Opens the compose sheet and waits for the user to send or cancel.
     func accept(_ card: ActionCard) async -> (ActionCard.Status, String?) {
-        guard let draft = card.decodePayload(MessageDraft.self) else { return (.failed, "That draft couldn't be read.") }
+        guard var draft = card.decodePayload(MessageDraft.self) else { return (.failed, "That draft couldn't be read.") }
+        if let to = draft.to, case .found(let c)? = await contacts?.find(to), let phone = c.phones.first { draft.number = PhoneNumber.dialable(phone) }
         let status = await withCheckedContinuation { c in
             finish = c
             composing = draft
@@ -87,6 +92,7 @@ struct ComposeSheet: UIViewControllerRepresentable {
         if MessageDrafts.canSendText {
             let vc = MFMessageComposeViewController()
             vc.body = draft.body
+            if let number = draft.number { vc.recipients = [number] }
             vc.messageComposeDelegate = context.coordinator
             return vc
         }

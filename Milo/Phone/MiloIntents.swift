@@ -17,6 +17,18 @@ struct AskMiloIntent: AppIntent {
     }
 }
 
+/// For the Action Button, Siri and Shortcuts: opens Milo already listening.
+struct TalkToMiloIntent: AppIntent {
+    static let title: LocalizedStringResource = "Talk to Milo"
+    static let description = IntentDescription("Opens Milo listening, so you can just start speaking.")
+    static let openAppWhenRun = true
+
+    @MainActor func perform() async throws -> some IntentResult {
+        AppModel.shared.talkRequested = true
+        return .result()
+    }
+}
+
 struct RememberIntent: AppIntent {
     static let title: LocalizedStringResource = "Tell Milo to remember"
     static let description = IntentDescription("Adds a memory. You can review it in Settings \u{2192} Memories.")
@@ -60,7 +72,9 @@ struct HowIsMiloIntent: AppIntent {
 
 struct MiloShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: AskMiloIntent(), phrases: ["Ask \(.applicationName)", "Talk to \(.applicationName)"],
+        AppShortcut(intent: TalkToMiloIntent(), phrases: ["Talk to \(.applicationName)", "Open \(.applicationName)", "Hey \(.applicationName)"],
+                    shortTitle: "Talk to Milo", systemImageName: "waveform")
+        AppShortcut(intent: AskMiloIntent(), phrases: ["Ask \(.applicationName)"],
                     shortTitle: "Ask Milo", systemImageName: "bubble.left")
         AppShortcut(intent: RememberIntent(), phrases: ["Tell \(.applicationName) to remember", "\(.applicationName) remember this"],
                     shortTitle: "Remember", systemImageName: "brain")
